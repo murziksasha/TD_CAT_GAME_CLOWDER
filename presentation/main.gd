@@ -2751,7 +2751,7 @@ func _update_wave_strip() -> void:
 			if sprite_tex != null:
 				var icon := TextureRect.new()
 				icon.texture = _get_single_frame_icon(sprite_tex)
-				icon.custom_minimum_size = Vector2(22, 22)
+				icon.custom_minimum_size = Vector2(16, 16)
 				icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				if is_sh:

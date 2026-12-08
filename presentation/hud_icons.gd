@@ -1,25 +1,54 @@
 class_name HudIcon
 extends Control
 
+const _HEART_TEX := "res://presentation/art/ui/icon_heart.png"
+const _BOWL_TEX := "res://presentation/art/ui/icon_bowl.png"
+
 @export_enum("heart", "bowl", "level") var kind: String = "heart"
 var level_value: int = 1
+var _heart_tex: Texture2D
+var _bowl_tex: Texture2D
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_heart_tex = _try_tex(_HEART_TEX)
+	_bowl_tex = _try_tex(_BOWL_TEX)
 	if kind == "level":
 		custom_minimum_size = Vector2(44, 24)
 	else:
 		custom_minimum_size = Vector2(22, 20)
 
+func _try_tex(path: String) -> Texture2D:
+	if not ResourceLoader.exists(path):
+		return null
+	var res = load(path)
+	if res is Texture2D:
+		return res
+	return null
+
 func set_level(val: int) -> void:
 	level_value = val
 	queue_redraw()
 
+func _draw_fitted(tex: Texture2D) -> void:
+	var tex_size := tex.get_size()
+	if tex_size.x <= 0.0 or tex_size.y <= 0.0 or size.x <= 0.0 or size.y <= 0.0:
+		return
+	var fitted := minf(size.x / tex_size.x, size.y / tex_size.y)
+	var draw_size := tex_size * fitted
+	draw_texture_rect(tex, Rect2((size - draw_size) * 0.5, draw_size), false)
+
 func _draw() -> void:
+	if kind == "heart" and _heart_tex != null:
+		_draw_fitted(_heart_tex)
+		return
+	if kind == "bowl" and _bowl_tex != null:
+		_draw_fitted(_bowl_tex)
+		return
 	var c := size * 0.5
 	match kind:
 		"heart":
-			# Code-drawn warm terracotta/coral heart
+			# Code-drawn warm terracotta/coral heart. Used when the PNG is missing.
 			var r := minf(size.x, size.y) * 0.25
 			var fill := Color(0.95, 0.32, 0.28)
 			var hi := Color(1.0, 0.65, 0.58)

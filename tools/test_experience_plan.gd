@@ -47,12 +47,17 @@ func _run() -> void:
 	# Stage 5: Title -> Map Card -> Loadout (Bare Paw) -> Pause -> Resume -> Results
 	main.title_menu.visible = true
 	main._open_map_select()
-	assert(main.map_select_modal.visible and main.map_select_modal.cards_grid.get_child_count() == 26)
+	var map_count := 0
+	for map_file in DirAccess.get_files_at("res://content/maps"):
+		if str(map_file).ends_with(".json"):
+			map_count += 1
+	assert(main.map_select_modal.visible and main.map_select_modal.cards_grid.get_child_count() == map_count)
 	main._on_map_card_chosen("sunny_gutter", SimConstants.GameMode.BARE_PAW)
 	assert(main.loadout_modal.visible)
 	assert(main.loadout_modal.insights_btn.disabled, "Bare Paw must disable Insights button")
 	assert(main.loadout_modal.trick_buttons[0].disabled, "Bare Paw must disable Tricks")
-	main._start_match_from_loadout("sunny_gutter", SimConstants.GameMode.SUNNY, "mittens", ["tuna_strike", "night_lantern", "catnip_frenzy"])
+	var tricks: Array[String] = ["tuna_strike", "night_lantern", "catnip_frenzy"]
+	main._start_match_from_loadout("sunny_gutter", SimConstants.GameMode.SUNNY, "mittens", tricks)
 	assert(main.sim.mode == SimConstants.GameMode.SUNNY and main.current_map_id == "sunny_gutter")
 
 	# Pause freezes sim tick and Resume continues same round
@@ -77,8 +82,8 @@ func _run() -> void:
 	assert(main.combat_vfx.shake_offset == Vector2.ZERO, "Shake off keeps offset zero")
 	assert(main.wave_strip.offset_bottom <= 80.0, "150% text scale keeps WaveStrip above Sunny ribbon")
 
-	# Stage 8: All 26 maps load and draw cleanly
-	for m_id in ["sunny_gutter", "lantern_stoop", "market_lane", "canal_night", "the_warren"]:
+	# Stage 8: A sample of maps, including the dressed two-route alley, load and draw.
+	for m_id in ["sunny_gutter", "lantern_stoop", "market_lane", "canal_night", "the_warren", "glassfoot_bridge"]:
 		main._init_simulation(m_id, SimConstants.GameMode.SUNNY)
 		main.queue_redraw()
 		main._process(0.016)

@@ -23,35 +23,6 @@ const MODIFIER_COLORS := {
 	"short_leash": Color(0.72, 0.55, 0.86)
 }
 
-const MAPS_CATALOG := [
-	{"id": "sunny_gutter", "name": "Sunny Gutter", "band": "B"},
-	{"id": "lantern_stoop", "name": "Lantern Stoop", "band": "B"},
-	{"id": "crabapple_bend", "name": "Crabapple Bend", "band": "B"},
-	{"id": "fishbone_straight", "name": "Fishbone Straight", "band": "B"},
-	{"id": "morning_arch", "name": "Morning Arch", "band": "B"},
-	{"id": "market_lane", "name": "Market Lane", "band": "B+"},
-	{"id": "stall_row", "name": "Stall Row", "band": "B+"},
-	{"id": "puddle_court", "name": "Puddle Court", "band": "B+"},
-	{"id": "sack_corner", "name": "Sack Corner", "band": "B+"},
-	{"id": "herring_square", "name": "Herring Square", "band": "B+"},
-	{"id": "fig_and_twine", "name": "Fig & Twine", "band": "B+"},
-	{"id": "spice_arcade", "name": "Spice Arcade", "band": "B+"},
-	{"id": "twin_gutters", "name": "Twin Gutters", "band": "I"},
-	{"id": "welcome_bridge", "name": "Welcome Bridge", "band": "I"},
-	{"id": "chimney_step", "name": "Chimney Step", "band": "I"},
-	{"id": "basket_bridge", "name": "Basket Bridge", "band": "I"},
-	{"id": "rooftop_crossing", "name": "Rooftop Crossing", "band": "I"},
-	{"id": "copper_scale", "name": "Copper Scale", "band": "I"},
-	{"id": "canopy_cross", "name": "Canopy Cross", "band": "I"},
-	{"id": "weigh_house", "name": "Weigh House", "band": "I"},
-	{"id": "two_purse_lane", "name": "Two-Purse Lane", "band": "A"},
-	{"id": "fishmarket_maze", "name": "Fishmarket Maze", "band": "A"},
-	{"id": "canal_night", "name": "Canal Night", "band": "A"},
-	{"id": "night_onion", "name": "Night Onion", "band": "A"},
-	{"id": "grand_bazaar", "name": "Grand Bazaar", "band": "A"},
-	{"id": "the_warren", "name": "The Warren", "band": "E"}
-]
-
 var save_mgr: SimSaveManager
 var localization: ClowderLocalization
 var selected_mode: int = SimConstants.GameMode.SUNNY
@@ -80,6 +51,49 @@ func _tx(key: String, fallback: String) -> String:
 	if localization != null:
 		return localization.text(key, fallback)
 	return fallback
+
+func _band_rank(band: String) -> int:
+	match band:
+		"B":
+			return 0
+		"B+":
+			return 1
+		"I":
+			return 2
+		"A":
+			return 3
+		"E":
+			return 4
+		_:
+			return 9
+
+func _maps_from_disk() -> Array:
+	var maps: Array = []
+	var dir := DirAccess.open("res://content/maps")
+	if dir == null:
+		return maps
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.ends_with(".json"):
+			var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://content/maps/%s" % file_name))
+			if parsed is Dictionary:
+				var map_id := str(parsed.get("id", file_name.trim_suffix(".json")))
+				var band := str(parsed.get("band", "B"))
+				maps.append({
+					"id": map_id,
+					"name": _tx("map.%s" % map_id, str(parsed.get("name", map_id))),
+					"band": band,
+					"sort": _band_rank(band),
+				})
+		file_name = dir.get_next()
+	dir.list_dir_end()
+	maps.sort_custom(func(a, b):
+		if int(a["sort"]) == int(b["sort"]):
+			return str(a["id"]) < str(b["id"])
+		return int(a["sort"]) < int(b["sort"])
+	)
+	return maps
 
 func _build_ui() -> void:
 	custom_minimum_size = Vector2(960, 580)
@@ -229,7 +243,7 @@ func refresh() -> void:
 		child.free()
 
 	var medals_all: Dictionary = save_mgr.data.get("medals", {}) if save_mgr != null else {}
-	for m in MAPS_CATALOG:
+	for m in _maps_from_disk():
 		var map_id: String = m["id"]
 		var map_medals: Dictionary = medals_all.get(map_id, {})
 		var card := PanelContainer.new()
