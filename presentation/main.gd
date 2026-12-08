@@ -21,6 +21,8 @@ const SimSaveManager = preload("res://sim/save_manager.gd")
 const AlmanacModal = preload("res://presentation/almanac_modal.gd")
 const TitleMenu = preload("res://presentation/title_menu.gd")
 const MapSelectModal = preload("res://presentation/map_select_modal.gd")
+const MapConstructorModal = preload("res://presentation/map_constructor_modal.gd")
+const MenuMotion = preload("res://presentation/menu_motion.gd")
 const LoadoutModal = preload("res://presentation/loadout_modal.gd")
 const PauseModal = preload("res://presentation/pause_modal.gd")
 const WoodTheme = preload("res://presentation/wood_theme.gd")
@@ -49,6 +51,7 @@ var den_modal: PanelContainer = null
 
 var title_menu: TitleMenu = null
 var map_select_modal: MapSelectModal = null
+var map_constructor: MapConstructorModal = null
 var loadout_modal: LoadoutModal = null
 var pause_modal: PauseModal = null
 var selected_loadout_hero_id: String = "mittens"
@@ -901,6 +904,7 @@ func _show_results_dialog(won: bool) -> void:
 	if results_modal == null or sim == null:
 		return
 	results_modal.visible = true
+	MenuMotion.rebind(results_modal)
 	if won:
 		results_title_lbl.text = "🏆 VICTORY — Alley Cleared!"
 		results_title_lbl.add_theme_color_override("font_color", Color(0.4, 1.0, 0.4))
@@ -1603,6 +1607,8 @@ func _setup_meta_screens() -> void:
 	$CanvasLayer/HUD.add_child(title_menu)
 
 	title_menu.play_pressed.connect(_open_map_select)
+	title_menu.build_alley_pressed.connect(_open_map_constructor)
+	title_menu.set_build_label(localization.text("ui.build_alley", "Build an Alley"))
 	title_menu.almanac_pressed.connect(_open_almanac)
 	title_menu.insights_pressed.connect(_open_insights)
 	title_menu.shop_pressed.connect(func(): _open_shop("regular"))
@@ -1610,11 +1616,28 @@ func _setup_meta_screens() -> void:
 	title_menu.settings_pressed.connect(_open_settings)
 	title_menu.coop_pressed.connect(_open_coop_modal)
 
+	map_constructor = MapConstructorModal.new()
+	map_constructor.setup(localization)
+	map_constructor.visible = false
+	map_constructor.closed.connect(func() -> void:
+		if title_menu != null:
+			title_menu.visible = true
+	)
+	$CanvasLayer/HUD.add_child(map_constructor)
+
+	MenuMotion.arm(title_menu)
+	MenuMotion.arm(map_select_modal)
+	MenuMotion.arm(almanac_modal)
+	MenuMotion.arm(shop_modal)
+	MenuMotion.arm(results_modal)
+	MenuMotion.arm(map_constructor)
+
 func _open_map_select() -> void:
 	_close_all_modals()
 	if map_select_modal != null:
 		map_select_modal.refresh()
 		map_select_modal.visible = true
+		MenuMotion.rebind(map_select_modal)
 
 func _on_map_card_chosen(p_map_id: String, p_mode: int, p_modifier: String = "") -> void:
 	if p_mode == TESTING_LAB_MODE or p_mode == ALLEY_CRAWL_MODE:
@@ -1654,12 +1677,20 @@ func _close_all_modals() -> void:
 	if settings_modal != null: settings_modal.visible = false
 	if leaderboard_modal != null: leaderboard_modal.visible = false
 	if coop_modal != null: coop_modal.visible = false
+	if map_constructor != null: map_constructor.visible = false
 
 func _open_almanac() -> void:
 	_close_all_modals()
 	if almanac_modal != null:
 		WoodTheme.apply_to_tree(almanac_modal, _get_text_scale_factor())
 		almanac_modal.visible = true
+		MenuMotion.rebind(almanac_modal)
+
+func _open_map_constructor() -> void:
+	_close_all_modals()
+	if map_constructor != null:
+		map_constructor.visible = true
+		map_constructor.move_to_front()
 
 func _open_insights() -> void:
 	_close_all_modals()
@@ -1674,6 +1705,7 @@ func _open_shop(tab: String = "regular") -> void:
 		shop_modal.visible = true
 		shop_modal._select_tab(tab)
 		WoodTheme.apply_to_tree(shop_modal, _get_text_scale_factor())
+		MenuMotion.rebind(shop_modal)
 
 func _open_settings() -> void:
 	_close_all_modals()
