@@ -214,6 +214,7 @@ var presentation_audio: PresentationAudio
 var previous_unit_s: Dictionary = {}
 var interpolation_alpha: float = 1.0
 var current_map_id: String = "sunny_gutter"
+var current_modifier: String = ""
 var localization: ClowderLocalization
 var match_paused := false
 var world_camera: Camera2D
@@ -424,6 +425,8 @@ func _init_simulation(p_map_id: String = "", p_mode: int = -1) -> void:
 		"pebble": _load_json("res://content/heroes/pebble.json")
 	}
 	
+	var modifier_rules := _load_json("res://content/modifiers.json")
+	var modifier_id := current_modifier if current_mode <= SimConstants.GameMode.BARE_PAW else ""
 	sim.setup(
 		SimConstants.GameMode.SUNNY if current_mode in [TESTING_LAB_MODE, ALLEY_CRAWL_MODE] else current_mode,
 		1337,
@@ -433,7 +436,9 @@ func _init_simulation(p_map_id: String = "", p_mode: int = -1) -> void:
 		hero_bps,
 		round_data,
 		0,
-		map_data
+		map_data,
+		modifier_id,
+		modifier_rules
 	)
 	testing_lab = null
 	if current_mode == TESTING_LAB_MODE:
@@ -988,7 +993,8 @@ func _show_results_dialog(won: bool) -> void:
 			won,
 			fielded_cat_damages,
 			levels_data,
-			0
+			0,
+			sim.active_modifier
 		)
 		_update_profile_badge()
 
@@ -1557,14 +1563,14 @@ func _setup_meta_screens() -> void:
 	$CanvasLayer/HUD.add_child(settings_modal)
 
 	map_select_modal = MapSelectModal.new()
-	map_select_modal.setup(save_mgr)
+	map_select_modal.setup(save_mgr, localization)
 	map_select_modal.visible = false
 	map_select_modal.map_mode_selected.connect(_on_map_card_chosen)
 	map_select_modal.closed.connect(func(): _toggle_title_menu())
 	$CanvasLayer/HUD.add_child(map_select_modal)
 
 	loadout_modal = LoadoutModal.new()
-	loadout_modal.setup(save_mgr, cat_sprites)
+	loadout_modal.setup(save_mgr, cat_sprites, localization)
 	loadout_modal.visible = false
 	loadout_modal.start_match.connect(_start_match_from_loadout)
 	loadout_modal.back_pressed.connect(_open_map_select)
@@ -1610,14 +1616,15 @@ func _open_map_select() -> void:
 		map_select_modal.refresh()
 		map_select_modal.visible = true
 
-func _on_map_card_chosen(p_map_id: String, p_mode: int) -> void:
+func _on_map_card_chosen(p_map_id: String, p_mode: int, p_modifier: String = "") -> void:
 	if p_mode == TESTING_LAB_MODE or p_mode == ALLEY_CRAWL_MODE:
-		_start_match_from_loadout(p_map_id, p_mode, "mittens", selected_loadout_tricks)
+		_start_match_from_loadout(p_map_id, p_mode, "mittens", selected_loadout_tricks, "")
 		return
 	if loadout_modal != null:
-		loadout_modal.open_for(p_map_id, p_mode)
+		loadout_modal.open_for(p_map_id, p_mode, p_modifier)
 
-func _start_match_from_loadout(p_map_id: String, p_mode: int, hero_id: String, tricks: Array[String]) -> void:
+func _start_match_from_loadout(p_map_id: String, p_mode: int, hero_id: String, tricks: Array[String], p_modifier: String = "") -> void:
+	current_modifier = p_modifier
 	selected_loadout_hero_id = hero_id
 	selected_loadout_tricks = tricks.duplicate()
 	_close_all_modals()
@@ -1842,6 +1849,10 @@ func _refresh_language_ui() -> void:
 		deselect_btn.text = _t("ui.deselect", "Deselect")
 	if start_round_btn != null and not sim.round_in_progress and not match_paused:
 		start_round_btn.text = "▶ %s [Space]" % _t("ui.start", "Start")
+	if map_select_modal != null:
+		map_select_modal.refresh_language()
+	if loadout_modal != null and loadout_modal.visible:
+		loadout_modal.refresh()
 
 func _t(key: String, fallback: String, replacements: Dictionary = {}) -> String:
 	return localization.text(key, fallback, replacements) if localization != null else fallback
@@ -2650,6 +2661,8 @@ func _update_ui() -> void:
 	var crawl_prefix := "D%d/%d · " % [alley_crawl.current_stage + 1, alley_crawl.stage_count] if alley_crawl_session != null else ""
 	round_label.text = "%s%s %d/%d" % [crawl_prefix, _t("ui.round", "Round"), sim.current_round, sim.max_rounds]
 	var mode_str := _mode_display_name(current_mode)
+	if current_modifier != "" and current_mode <= SimConstants.GameMode.BARE_PAW:
+		mode_str = "%s · %s" % [mode_str, _t("modifier.%s" % current_modifier, current_modifier.capitalize().replace("_", " "))]
 	if mode_badge_lbl != null:
 		mode_badge_lbl.text = mode_str
 	if right_subtitle_lbl != null:

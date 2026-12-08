@@ -4,8 +4,9 @@ extends PanelContainer
 const SimConstants = preload("res://sim/constants.gd")
 const SimSaveManager = preload("res://sim/save_manager.gd")
 const WoodTheme = preload("res://presentation/wood_theme.gd")
+const ClowderLocalization = preload("res://presentation/localization.gd")
 
-signal map_mode_selected(map_id: String, mode: int)
+signal map_mode_selected(map_id: String, mode: int, modifier_id: String)
 signal closed
 
 const MEDAL_MODES := [
@@ -15,6 +16,12 @@ const MEDAL_MODES := [
 	{"key": "last_whisker", "label": "LW", "name": "Last Whisker", "col": Color(0.92, 0.38, 0.32)},
 	{"key": "bare_paw", "label": "BP", "name": "Bare Paw", "col": Color(0.96, 0.92, 0.75)}
 ]
+
+const MODIFIER_COLORS := {
+	"alternate_warrens": Color(0.62, 0.78, 0.45),
+	"full_nets": Color(0.95, 0.62, 0.28),
+	"short_leash": Color(0.72, 0.55, 0.86)
+}
 
 const MAPS_CATALOG := [
 	{"id": "sunny_gutter", "name": "Sunny Gutter", "band": "B"},
@@ -46,15 +53,33 @@ const MAPS_CATALOG := [
 ]
 
 var save_mgr: SimSaveManager
+var localization: ClowderLocalization
 var selected_mode: int = SimConstants.GameMode.SUNNY
+var selected_modifier: String = ""
 var mode_buttons: Dictionary = {}
+var modifier_buttons: Dictionary = {}
+var modifier_catalog: Dictionary = {}
 var cards_grid: GridContainer
 var title_lbl: Label
 
-func setup(p_save_mgr: SimSaveManager) -> void:
+func setup(p_save_mgr: SimSaveManager, p_localization: ClowderLocalization = null) -> void:
 	save_mgr = p_save_mgr
+	localization = p_localization
+	modifier_catalog = _load_modifiers()
 	_build_ui()
 	refresh()
+
+func _load_modifiers() -> Dictionary:
+	var file := FileAccess.open("res://content/modifiers.json", FileAccess.READ)
+	if file == null:
+		return {}
+	var parsed = JSON.parse_string(file.get_as_text())
+	return parsed if parsed is Dictionary else {}
+
+func _tx(key: String, fallback: String) -> String:
+	if localization != null:
+		return localization.text(key, fallback)
+	return fallback
 
 func _build_ui() -> void:
 	custom_minimum_size = Vector2(960, 580)
@@ -115,6 +140,32 @@ func _build_ui() -> void:
 		mode_hbox.add_child(mb)
 		mode_buttons[int(m["id"])] = mb
 
+	var modifier_hbox := HBoxContainer.new()
+	modifier_hbox.add_theme_constant_override("separation", 6)
+	root_vbox.add_child(modifier_hbox)
+	var modifier_lbl := Label.new()
+	modifier_lbl.text = "Modifier:"
+	modifier_lbl.add_theme_font_size_override("font_size", 14)
+	modifier_hbox.add_child(modifier_lbl)
+	var off_btn := Button.new()
+	off_btn.custom_minimum_size = Vector2(72, 32)
+	off_btn.pressed.connect(func():
+		selected_modifier = ""
+		_refresh_modifier_buttons()
+	)
+	modifier_hbox.add_child(off_btn)
+	modifier_buttons[""] = off_btn
+	for modifier_id in modifier_catalog.keys():
+		var rule: Dictionary = modifier_catalog[modifier_id]
+		var mb_mod := Button.new()
+		mb_mod.custom_minimum_size = Vector2(120, 32)
+		mb_mod.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mb_mod.set_meta("modifier_id", str(modifier_id))
+		mb_mod.pressed.connect(_on_modifier_pressed.bind(mb_mod))
+		modifier_hbox.add_child(mb_mod)
+		modifier_buttons[str(modifier_id)] = mb_mod
+	_refresh_modifier_buttons()
+
 	root_vbox.add_child(HSeparator.new())
 
 	var scroll := ScrollContainer.new()
@@ -140,11 +191,42 @@ func _refresh_mode_buttons() -> void:
 		))
 		b.add_theme_color_override("font_color", Color(1.0, 0.92, 0.48) if active else Color(0.88, 0.82, 0.72))
 
+func _on_modifier_pressed(button: Button) -> void:
+	selected_modifier = str(button.get_meta("modifier_id", ""))
+	_refresh_modifier_buttons()
+
+func _on_play_pressed(map_id: String) -> void:
+	visible = false
+	var chosen := "" if selected_mode >= 5 else selected_modifier
+	map_mode_selected.emit(map_id, selected_mode, chosen)
+
+func _refresh_modifier_buttons() -> void:
+	for modifier_id in modifier_buttons.keys():
+		var button: Button = modifier_buttons[modifier_id]
+		var active := str(modifier_id) == selected_modifier
+		button.add_theme_stylebox_override("normal", WoodTheme.button_style(
+			Color(1.0, 0.88, 0.42) if active else Color(0.75, 0.56, 0.25),
+			Color(0.56, 0.34, 0.14) if active else Color(0.28, 0.16, 0.08)
+		))
+		button.add_theme_color_override("font_color", Color(1.0, 0.92, 0.48) if active else Color(0.88, 0.82, 0.72))
+		if str(modifier_id) == "":
+			button.text = _tx("modifier.off", "Off")
+			button.tooltip_text = ""
+		else:
+			var rule: Dictionary = modifier_catalog.get(modifier_id, {})
+			button.text = _tx(str(rule.get("locale_key", "")), str(modifier_id))
+			button.tooltip_text = _tx(str(rule.get("rule_locale_key", "")), "")
+
+func refresh_language() -> void:
+	_refresh_modifier_buttons()
+	refresh()
+
 func refresh() -> void:
 	if cards_grid == null:
 		return
 	for child in cards_grid.get_children():
-		child.queue_free()
+		cards_grid.remove_child(child)
+		child.free()
 
 	var medals_all: Dictionary = save_mgr.data.get("medals", {}) if save_mgr != null else {}
 	for m in MAPS_CATALOG:
@@ -189,11 +271,20 @@ func refresh() -> void:
 			pip.tooltip_text = "%s: %s" % [md["name"], "Earned" if earned else "Unearned"]
 			medal_row.add_child(pip)
 
+		for modifier_id in modifier_catalog.keys():
+			var earned_mod := bool(map_medals.get(modifier_id, false))
+			var mod_pip := Label.new()
+			mod_pip.text = "●" if earned_mod else "○"
+			mod_pip.add_theme_font_size_override("font_size", 14)
+			var mod_col: Color = MODIFIER_COLORS.get(modifier_id, Color(0.86, 0.76, 0.55))
+			mod_pip.add_theme_color_override("font_color", mod_col if earned_mod else Color(0.45, 0.38, 0.32))
+			var rule: Dictionary = modifier_catalog.get(modifier_id, {})
+			var mod_name := _tx(str(rule.get("locale_key", "")), str(modifier_id))
+			mod_pip.tooltip_text = "%s: %s" % [mod_name, _tx("modifier.earned", "Earned") if earned_mod else _tx("modifier.unearned", "Unearned")]
+			medal_row.add_child(mod_pip)
+
 		var play_btn := Button.new()
 		play_btn.text = "Play"
 		play_btn.custom_minimum_size = Vector2(0, 28)
-		play_btn.pressed.connect(func():
-			visible = false
-			map_mode_selected.emit(map_id, selected_mode)
-		)
+		play_btn.pressed.connect(_on_play_pressed.bind(map_id))
 		cv.add_child(play_btn)
