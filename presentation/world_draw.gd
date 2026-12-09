@@ -52,7 +52,7 @@ func draw_world(canvas: CanvasItem, grass: Texture2D, cobble: Texture2D, props: 
 	if sim != null:
 		_draw_removable_obstacles(canvas, props, sim)
 
-	_draw_map_props(canvas, map_key, props)
+	_draw_map_props(canvas, map_key, props, sim)
 
 	# Wordless entrance & exit marks on every path
 	for packed_pts in path_list:
@@ -64,7 +64,7 @@ func path_points() -> PackedVector2Array:
 
 func _ground_tint(map_key: String) -> Color:
 	var night := map_key in ["canal_night", "night_onion", "the_warren"]
-	var market := map_key in ["market_lane", "stall_row", "grand_bazaar", "fishmarket_maze", "spice_arcade", "herring_square"]
+	var market := map_key in ["market_lane", "stall_row", "grand_bazaar", "fishmarket_maze", "spice_arcade", "herring_square", "moth_market"]
 	if night:
 		return Color("355d5b")
 	if market:
@@ -122,9 +122,28 @@ func _map_prop_layout(map_key: String) -> Array[Dictionary]:
 		{"id": "stall", "pos": Vector2(1080, 410), "height": 120.0}
 	]
 
-func _draw_map_props(canvas: CanvasItem, map_key: String, props: Dictionary) -> void:
+func _dressing_layout(sim: SimMatch) -> Array[Dictionary]:
+	var typed: Array[Dictionary] = []
+	if sim == null:
+		return typed
+	var raw = sim.map_data.get("dressing", [])
+	if not (raw is Array):
+		return typed
+	for item in raw:
+		if item is Dictionary:
+			typed.append({
+				"id": str(item.get("id", "")),
+				"pos": Vector2(float(item.get("x", 0.0)), float(item.get("y", 0.0))),
+				"height": float(item.get("height", 90.0)),
+			})
+	return typed
+
+func _draw_map_props(canvas: CanvasItem, map_key: String, props: Dictionary, sim: SimMatch = null) -> void:
 	var is_night := map_key in ["canal_night", "night_onion", "the_warren"]
-	for entry in _map_prop_layout(map_key):
+	var entries := _dressing_layout(sim)
+	if entries.is_empty():
+		entries = _map_prop_layout(map_key)
+	for entry in entries:
 		var pid := str(entry.get("id", ""))
 		var pos: Vector2 = entry.get("pos", Vector2.ZERO)
 		var tex: Texture2D = props.get(pid)
@@ -150,8 +169,10 @@ func _rect_clears_paths(rect: Rect2, sim: SimMatch) -> bool:
 	return true
 
 func _draw_map_architecture(canvas: CanvasItem, map_key: String, sim: SimMatch = null) -> void:
-	# Sunny Gutter retires rectangle houses in favor of the Stage 2 storybook prop kit.
+	# Sunny Gutter and dressed alleys use props. Older maps keep the rectangle houses.
 	if map_key == "sunny_gutter":
+		return
+	if sim != null and sim.map_data.get("dressing", []) is Array and (sim.map_data.get("dressing", []) as Array).size() > 0:
 		return
 	var palettes := {
 		"canal_night": [Color("385b68"), Color("613e54")],

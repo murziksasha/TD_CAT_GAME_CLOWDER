@@ -6,6 +6,7 @@ const SimSaveManager = preload("res://sim/save_manager.gd")
 const WoodTheme = preload("res://presentation/wood_theme.gd")
 
 signal play_pressed
+signal build_alley_pressed
 signal almanac_pressed
 signal insights_pressed
 signal shop_pressed
@@ -14,6 +15,7 @@ signal settings_pressed
 signal leaderboard_pressed
 signal coop_pressed
 
+var build_btn: Button
 var level_lbl: Label
 var xp_bar: ProgressBar
 var fishcoin_lbl: Label
@@ -61,11 +63,11 @@ func _build_ui() -> void:
 
 	var frame_panel := PanelContainer.new()
 	frame_panel.set_anchors_preset(PRESET_CENTER)
-	frame_panel.custom_minimum_size = Vector2(500, 610)
+	frame_panel.custom_minimum_size = Vector2(500, 660)
 	frame_panel.offset_left = -250.0
-	frame_panel.offset_top = -305.0
+	frame_panel.offset_top = -330.0
 	frame_panel.offset_right = 250.0
-	frame_panel.offset_bottom = 305.0
+	frame_panel.offset_bottom = 330.0
 	frame_panel.add_theme_stylebox_override("panel", WoodTheme.panel_style())
 	add_child(frame_panel)
 
@@ -130,6 +132,11 @@ func _build_ui() -> void:
 		play_pressed.emit()
 	, Color(0.42, 0.95, 0.48))
 
+	build_btn = _add_menu_btn(center_vbox, "Build an Alley", func():
+		visible = false
+		build_alley_pressed.emit()
+	, Color(0.95, 0.78, 0.42))
+
 	_add_menu_btn(center_vbox, "The Almanac", func():
 		almanac_pressed.emit()
 	)
@@ -167,6 +174,10 @@ func _add_menu_btn(container: VBoxContainer, label_text: String, on_click: Calla
 		btn.add_theme_color_override("font_color", color_override)
 	container.add_child(btn)
 	return btn
+
+func set_build_label(text: String) -> void:
+	if build_btn != null and text != "":
+		build_btn.text = text
 
 func update_profile_display(save_mgr: SimSaveManager) -> void:
 	if save_mgr == null or level_lbl == null:

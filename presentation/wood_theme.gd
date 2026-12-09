@@ -1,6 +1,34 @@
 class_name WoodTheme
 extends RefCounted
 
+const _WoodSlice = preload("res://presentation/style_box_wood.gd")
+const _SLICE_MARGIN := 38
+const _PANEL_TEX := "res://presentation/art/ui/panel_9slice.png"
+const _BUTTON_TEX := {
+	"normal": "res://presentation/art/ui/button_normal.png",
+	"hover": "res://presentation/art/ui/button_hover.png",
+	"pressed": "res://presentation/art/ui/button_pressed.png",
+}
+
+static func _load_tex(path: String) -> Texture2D:
+	if not ResourceLoader.exists(path):
+		return null
+	var res = load(path)
+	if res is Texture2D:
+		return res
+	return null
+
+static func _slice_style(tex: Texture2D, left: float, top: float, right: float, bottom: float) -> StyleBox:
+	var box = _WoodSlice.new()
+	box.texture = tex
+	box.source_margin = _SLICE_MARGIN
+	box.max_corner = 22.0
+	box.content_margin_left = left
+	box.content_margin_top = top
+	box.content_margin_right = right
+	box.content_margin_bottom = bottom
+	return box
+
 static func panel_style() -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.17, 0.10, 0.06, 0.94)
@@ -39,17 +67,47 @@ static func button_style(border: Color, fill: Color) -> StyleBoxFlat:
 	box.content_margin_bottom = 5
 	return box
 
-static func apply_to_tree(root: Node, font_scale: float = 1.0) -> void:
-	var p_style := panel_style()
-	var normal := button_style(Color(0.93, 0.72, 0.32), Color(0.40, 0.22, 0.10))
-	var hover := button_style(Color(1.0, 0.86, 0.45), Color(0.55, 0.32, 0.12))
-	var pressed := button_style(Color(0.75, 0.52, 0.18), Color(0.24, 0.12, 0.06))
-	_walk_apply(root, p_style, normal, hover, pressed, font_scale)
+static func painted_panel() -> StyleBox:
+	var tex := _load_tex(_PANEL_TEX)
+	if tex == null:
+		return panel_style()
+	return _slice_style(tex, 12, 8, 12, 8)
 
-static func _walk_apply(node: Node, p_style: StyleBoxFlat, normal: StyleBoxFlat, hover: StyleBoxFlat, pressed: StyleBoxFlat, font_scale: float) -> void:
+static func painted_button(state: String) -> StyleBox:
+	var tex := _load_tex(str(_BUTTON_TEX.get(state, _BUTTON_TEX["normal"])))
+	if tex == null:
+		match state:
+			"hover":
+				return button_style(Color(1.0, 0.86, 0.45), Color(0.55, 0.32, 0.12))
+			"pressed":
+				return button_style(Color(0.75, 0.52, 0.18), Color(0.24, 0.12, 0.06))
+			_:
+				return button_style(Color(0.93, 0.72, 0.32), Color(0.40, 0.22, 0.10))
+	return _slice_style(tex, 8, 5, 8, 5)
+
+static func apply_to_tree(root: Node, font_scale: float = 1.0) -> void:
+	_walk_apply(root, painted_panel(), painted_button("normal"), painted_button("hover"), painted_button("pressed"), font_scale)
+
+static func _walk_apply(node: Node, p_style: StyleBox, normal: StyleBox, hover: StyleBox, pressed: StyleBox, font_scale: float) -> void:
 	if node is PanelContainer:
 		if not node.has_meta("_keep_custom_panel"):
-			node.add_theme_stylebox_override("panel", p_style)
+			var style := p_style
+			# The wave strip sits just above the Sunny ribbon. Keep its minimum
+			# height inside the authored 30px slot even when chip icons are present.
+			if node.name == "WaveStrip" or node.name == "TopBar":
+				var bar_tex := _load_tex(_PANEL_TEX)
+				if bar_tex != null:
+					style = _slice_style(bar_tex, 8, 2, 8, 2)
+				else:
+					var flat := panel_style()
+					flat.shadow_size = 0
+					flat.set_border_width_all(1)
+					flat.content_margin_left = 8
+					flat.content_margin_right = 8
+					flat.content_margin_top = 2
+					flat.content_margin_bottom = 2
+					style = flat
+			node.add_theme_stylebox_override("panel", style)
 	elif node is Button:
 		node.add_theme_stylebox_override("normal", normal)
 		node.add_theme_stylebox_override("hover", hover)

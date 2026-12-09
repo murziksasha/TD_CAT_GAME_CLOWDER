@@ -1,0 +1,40 @@
+{
+  "alternate_warrens": {
+    "id": "alternate_warrens",
+    "locale_key": "modifier.alternate_warrens",
+    "rule_locale_key": "modifier.alternate_warrens.rule",
+    "porcelain_early": {
+      "from_round": 32,
+      "to_round": 28,
+      "coat": "porcelain",
+      "bonus_on_source": 4
+    },
+    "rat_arrivals": [
+      {"rat": "burrow", "round": 38},
+      {"rat": "bristle", "round": 58},
+      {"rat": "monarch", "round": 78},
+      {"rat": "dusk", "round": 88},
+      {"rat": "matriarch", "round": 98}
+    ],
+    "gnaw_every": 5
+  },
+  "full_nets": {
+    "id": "full_nets",
+    "locale_key": "modifier.full_nets",
+    "rule_locale_key": "modifier.full_nets.rule",
+    "pop_income_multiplier": 2,
+    "extra_spawns": [
+      {
+        "round": 40,
+        "group": {"count": 1, "rat": "burrow", "spacing": 1.0}
+      }
+    ]
+  },
+  "short_leash": {
+    "id": "short_leash",
+    "locale_key": "modifier.short_leash",
+    "rule_locale_key": "modifier.short_leash.rule",
+    "lives_multiplier": 0.5,
+    "lives_minimum": 1
+  }
+}
