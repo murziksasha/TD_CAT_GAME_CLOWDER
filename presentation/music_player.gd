@@ -102,7 +102,7 @@ func play_state(state: String, force: bool = false) -> void:
 
 	incoming.stream = stream
 	incoming.volume_db = -80.0
-	if incoming.is_inside_tree():
+	if incoming.is_inside_tree() and DisplayServer.get_name() != "headless":
 		incoming.play()
 
 	fade_elapsed = 0.0
@@ -140,3 +140,16 @@ func _apply_current_volumes() -> void:
 
 	incoming.volume_db = linear_to_db(in_gain) if in_gain > 0.0005 else -80.0
 	outgoing.volume_db = linear_to_db(out_gain) if (fade_active and out_gain > 0.0005) else -80.0
+
+func cleanup() -> void:
+	fade_active = false
+	if player_a != null:
+		player_a.stop()
+		player_a.stream = null
+		player_a = null
+	if player_b != null:
+		player_b.stop()
+		player_b.stream = null
+		player_b = null
+	loaded_streams.clear()
+	is_ready = false

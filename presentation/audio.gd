@@ -555,3 +555,16 @@ func _build_sound(duration: float, formula: Callable) -> AudioStreamWAV:
 	wav.stereo = false
 	wav.data = raw
 	return wav
+
+func cleanup() -> void:
+	for p in players:
+		if p != null:
+			p.stop()
+			p.stream = null
+	players.clear()
+	player_priorities.clear()
+	streams.clear()
+	variant_groups.clear()
+	if music_player != null:
+		music_player.cleanup()
+	is_ready = false

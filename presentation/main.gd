@@ -3573,3 +3573,7 @@ func _load_json(path: String) -> Dictionary:
 	if json.parse(text) == OK:
 		return json.data
 	return {}
+
+func _exit_tree() -> void:
+	if presentation_audio != null:
+		presentation_audio.cleanup()
