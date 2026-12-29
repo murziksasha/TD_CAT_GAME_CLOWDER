@@ -914,6 +914,10 @@ func spawn_unit(config: Dictionary, path_s: float = 0.0) -> SimUnit:
 	u.s = path_s
 	units.append(u)
 	spatial_grid.insert_unit(u, get_point_on_path(u.s, u.path_index))
+	if u.special_role == "healer" or u.special_role == "banner":
+		_tactical_units.append(u)
+	elif u.special_role == "shield":
+		_shield_units.append(u)
 	if u.is_rat:
 		_note_presentation("rat_enter", {"id": u.id, "rat": u.unit_type, "s": u.s, "path_index": u.path_index})
 	return u
