@@ -148,5 +148,21 @@
     "map_winter_rooftops": "Зимові Дахи",
     "map_harbor_docks_tide": "Причали Гавані (Приплив)",
     "map_sewer_sluiceways": "Шлюзи Каналізації"
-  }
+  },
+  "ui.achievements": "Досягнення",
+  "ui.achievement_unlocked": "Досягнення відкрито!",
+  "ui.weekly_challenge": "Тижневий виклик",
+  "ui.weekly_reward_claimed": "Тижневу нагороду отримано!",
+  "ui.replay_tutorial": "Повторити навчання",
+  "ui.tut_skip": "Пропустити навчання",
+  "ui.tut_place_title": "1/5 Постав кота",
+  "ui.tut_place_desc": "Обери Піпа з нижньої панелі та постав його біля доріжки.",
+  "ui.tut_wave_title": "2/5 Запусти хвилю",
+  "ui.tut_wave_desc": "Натисни «Старт хвилі», щоб запустити перших мишей.",
+  "ui.tut_upgrade_title": "3/5 Покращ кота",
+  "ui.tut_upgrade_desc": "Натисни на свого кота й придбай покращення Шляху A або B.",
+  "ui.tut_trick_title": "4/5 Застосуй трюк",
+  "ui.tut_trick_desc": "Активуй Трюк або здібність Героя з нижньої панелі під час бою.",
+  "ui.tut_sell_title": "5/5 Продай кота",
+  "ui.tut_sell_desc": "Обери кота й натисни «Продати», щоб повернути 70% Корму."
 }

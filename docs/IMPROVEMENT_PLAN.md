@@ -183,3 +183,13 @@ This document specifies the four-phase gameplay, retention, combat depth, and co
 - [x] `AGENTS.md` (where rules/roster/tests changed), `SPEC/06_ECONOMY_AND_PROGRESSION.md`, `SPEC/08_SHOP_TRICKS_AND_COSMETICS.md`, `SPEC/09_MAPS_AND_ROUNDS.md` updated
 - [x] Full test suite + Godot headless parse/boot check passing
 - [ ] Single PR opened into `feat/improve_gameplay`
+
+---
+
+## Round 2 — Art, Balance, Release & Engagement
+
+- [x] **Art:** Painterly Honey cat portrait (`presentation/art/cats/honey.png`, 168×245) and 10-frame animated sprite sheet (`honey_sheet.png`, 1280×128), plus 22 raster cosmetic overlays (hats, collars, pedestals, mythic/hero skin crests) and 4 tactical mouse role badges (`healer`, `banner`, `shield`, `golden_courier`) wired into `cosmetic_overlay.gd` and `actor_draw.gd` with code-drawn fallbacks preserved and Godot `.import` files committed.
+- [x] **Balance:** Tuned saved Kibble interest cap (`75 -> 60`), no-leak bonus (`10+r -> 8+r`), boss bounties (`ironback_captain 45 -> 50`, `burrow 60 -> 75`), Honey cost/cooldown (`380/1.15s -> 420/1.20s`), synergy ratios (`thermal_shatter 45% -> 35%`, `voltaic_corrosion 40% -> 35%`, `marked_ambush 35% -> 30%`), Banner mouse aura (`+25% -> +20%`), and top map themes (`45/50 -> 44/48` Golden Bones). Added Gates 15–18 to `tools/balance_runner.py` and documented numbers in `SPEC/06` & `SPEC/08`.
+- [x] **Release:** Added `export_presets.cfg` (Windows Desktop & Linux) and `.github/workflows/ci.yml` (headless import + `npm run test:all` on PR/push, Windows release export + artifact upload on tags/manual dispatch).
+- [x] **Engagement:** Implemented deterministic Achievements (`sim/achievements.gd`, `content/achievements.json`, 20 achievements, toast notifications, `presentation/achievements_modal.gd`), deterministic ISO-week Weekly Challenge (`sim/weekly_challenge.gd`, `presentation/weekly_challenge_modal.gd`, Golden Bones + Fishcoin reward, anti-clock-cheat), and a 5-step skippable/replayable first-time Tutorial (`sim/tutorial.gd`, `presentation/tutorial_overlay.gd`, Settings replay button), with EN/UK localization parity.
+- [x] **Tests & Docs:** Added `tools/test_assets.gd` and `tools/test_engagement.gd` to `tools/run_all_tests.js` (11/11 suites passing), created `README.md` with CI badge & export guide, and updated `SPEC/`.

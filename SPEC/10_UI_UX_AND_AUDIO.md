@@ -71,3 +71,11 @@ Audio (`presentation/audio.gd`) provides glance-free tactical feedback respectin
 - **VFX & Flash Limiter (`vfx_reduced`)**: Shortens effect lifetimes and drops full-screen/area fills while preserving pop bursts, material block marks, and leak border pulses.
 - **Dynamic Text Scaling (`text_scale`)**: 100%, 125%, and 150% scaling applied across match HUD and Den modals, wrapping within fixed panel footprints so 150% never covers the Sunny Gutter ribbon.
 - **Hard Pause**: Opening the Pause sheet freezes the 30 Hz simulation tick with zero background leakage.
+
+---
+
+## Round 2 Engagement & Onboarding UI
+
+- **Achievements Screen (`presentation/achievements_modal.gd`):** Accessible from the Title Menu, displaying 20 achievements with completion badges, descriptions, and Fishcoin/cosmetic rewards; unlocks trigger in-match toast banners.
+- **Weekly Challenge Modal (`presentation/weekly_challenge_modal.gd`):** Computes the ISO 8601 week key in presentation and queries `SimWeeklyChallenge` for the deterministic weekly map, mode, 2 modifiers, and once-per-week Golden Bones (+3) & Fishcoin (+80) reward.
+- **First-Time Tutorial Banner (`presentation/tutorial_overlay.gd`):** Non-blocking 5-step HUD banner (Place Cat → Start Wave → Upgrade → Use Trick → Sell) with Skip button, persistent progress in `SimSaveManager`, and a **Replay Tutorial** control in Settings.

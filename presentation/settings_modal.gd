@@ -6,6 +6,7 @@ const SimSaveManager = preload("res://sim/save_manager.gd")
 
 signal closed
 signal settings_changed
+signal replay_tutorial_pressed
 
 var save_mgr: SimSaveManager
 var auto_start_check: CheckBox
@@ -154,6 +155,22 @@ func _build_ui() -> void:
 	lang_hbox.add_child(lang_btn)
 
 	root_vbox.add_child(HSeparator.new())
+
+	# Replay Tutorial button
+	var tut_hbox := HBoxContainer.new()
+	root_vbox.add_child(tut_hbox)
+	var tut_lbl := Label.new()
+	tut_lbl.text = "First-Time Alley Tutorial:"
+	tut_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tut_hbox.add_child(tut_lbl)
+	var replay_tut_btn := Button.new()
+	replay_tut_btn.text = "Replay Tutorial"
+	replay_tut_btn.custom_minimum_size = Vector2(160, 36)
+	replay_tut_btn.pressed.connect(func():
+		replay_tutorial_pressed.emit()
+		visible = false
+	)
+	tut_hbox.add_child(replay_tut_btn)
 
 	# 6. Permanent Coat Shape Strip (12 coats from Stage 3)
 	var coat_hdr := Label.new()
