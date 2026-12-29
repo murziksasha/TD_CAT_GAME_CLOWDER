@@ -43,6 +43,9 @@ const SimSynergies = preload("res://sim/synergies.gd")
 const SettingsModal = preload("res://presentation/settings_modal.gd")
 const LeaderboardModal = preload("res://presentation/leaderboard_modal.gd")
 const CoopModal = preload("res://presentation/coop_modal.gd")
+const SimStoryCampaign = preload("res://sim/story_campaign.gd")
+const DialogueOverlay = preload("res://presentation/dialogue_overlay.gd")
+const StoryModal = preload("res://presentation/story_modal.gd")
 const SimLeaderboardManager = preload("res://sim/leaderboard_manager.gd")
 const SimEndless = preload("res://sim/endless.gd")
 const NetworkManager = preload("res://network/network_manager.gd")
@@ -121,6 +124,9 @@ var leaderboard_modal: LeaderboardModal = null
 var leaderboard_top_btn: Button = null
 var net_mgr: NetworkManager = null
 var coop_modal: CoopModal = null
+var story_mgr: SimStoryCampaign = null
+var story_modal: StoryModal = null
+var dialogue_overlay: DialogueOverlay = null
 var coop_top_btn: Button = null
 var coop_mode_active: bool = false
 var coop_current_player: int = 1
@@ -1124,6 +1130,13 @@ func _show_results_dialog(won: bool) -> void:
 			0,
 			sim.active_modifier
 		)
+		if won and story_mgr != null:
+			var ch_res := story_mgr.complete_chapter_for_map(current_map_id, save_mgr)
+			if not str(ch_res.get("completed_chapter", "")).is_empty():
+				save_mgr.save_profile()
+			var post_sc = ch_res.get("post_scene", {})
+			if post_sc is Dictionary and not post_sc.is_empty() and DisplayServer.get_name() != "headless" and dialogue_overlay != null:
+				dialogue_overlay.play_scene(post_sc)
 		_update_profile_badge()
 
 	# Record match in Leaderboard Manager
@@ -1759,6 +1772,7 @@ func _setup_meta_screens() -> void:
 	map_select_modal.setup(save_mgr, localization)
 	map_select_modal.visible = false
 	map_select_modal.map_mode_selected.connect(_on_map_card_chosen)
+	map_select_modal.story_pressed.connect(_open_story_modal)
 	map_select_modal.closed.connect(func(): _toggle_title_menu())
 	$CanvasLayer/HUD.add_child(map_select_modal)
 
@@ -1796,6 +1810,7 @@ func _setup_meta_screens() -> void:
 	$CanvasLayer/HUD.add_child(title_menu)
 
 	title_menu.play_pressed.connect(_open_map_select)
+	title_menu.story_pressed.connect(_open_story_modal)
 	title_menu.daily_rewards_pressed.connect(_open_daily_rewards)
 	title_menu.weekly_challenge_pressed.connect(_open_weekly_challenge)
 	title_menu.achievements_pressed.connect(_open_achievements)
@@ -1817,6 +1832,29 @@ func _setup_meta_screens() -> void:
 	)
 	$CanvasLayer/HUD.add_child(map_constructor)
 
+	story_mgr = SimStoryCampaign.new()
+	story_modal = StoryModal.new()
+	story_modal.setup(save_mgr, story_mgr, localization)
+	story_modal.visible = false
+	story_modal.scene_selected.connect(func(sc: Dictionary):
+		if dialogue_overlay != null:
+			dialogue_overlay.play_scene(sc)
+	)
+	story_modal.closed.connect(func():
+		if title_menu != null:
+			title_menu.visible = true
+	)
+	$CanvasLayer/HUD.add_child(story_modal)
+
+	dialogue_overlay = DialogueOverlay.new()
+	dialogue_overlay.setup(localization)
+	dialogue_overlay.dialogue_finished.connect(func(sid: String):
+		if story_mgr != null and save_mgr != null and not sid.is_empty():
+			if story_mgr.mark_scene_seen(sid, save_mgr):
+				save_mgr.save_profile()
+	)
+	$CanvasLayer/HUD.add_child(dialogue_overlay)
+
 	MenuMotion.arm(title_menu)
 	MenuMotion.arm(map_select_modal)
 	MenuMotion.arm(almanac_modal)
@@ -1824,6 +1862,22 @@ func _setup_meta_screens() -> void:
 	MenuMotion.arm(daily_rewards_modal)
 	MenuMotion.arm(results_modal)
 	MenuMotion.arm(map_constructor)
+
+func _open_story_modal() -> void:
+	_close_all_modals()
+	if story_modal != null:
+		story_modal.refresh()
+		story_modal.visible = true
+		MenuMotion.rebind(story_modal)
+
+func _maybe_play_story_scene(p_map_id: String, trigger: String) -> void:
+	if story_mgr == null or dialogue_overlay == null or save_mgr == null:
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	var pending := story_mgr.get_pending_scene(p_map_id, trigger, save_mgr)
+	if not pending.is_empty():
+		dialogue_overlay.play_scene(pending)
 
 func _open_map_select() -> void:
 	_close_all_modals()
@@ -1862,10 +1916,17 @@ func _start_match_from_loadout(p_map_id: String, p_mode: int, hero_id: String, t
 	if presentation_audio != null:
 		presentation_audio.play_music_for_map(p_map_id)
 	_on_results_retry()
+	if p_mode != TESTING_LAB_MODE and p_mode != ALLEY_CRAWL_MODE and story_mgr != null:
+		var pre_sc := story_mgr.get_pending_scene(p_map_id, "pre_chapter", save_mgr)
+		if not pre_sc.is_empty():
+			_maybe_play_story_scene(p_map_id, "pre_chapter")
+		else:
+			_maybe_play_story_scene(p_map_id, "pre_boss")
 
 func _close_all_modals() -> void:
 	if title_menu != null: title_menu.visible = false
 	if map_select_modal != null: map_select_modal.visible = false
+	if story_modal != null: story_modal.visible = false
 	if loadout_modal != null: loadout_modal.visible = false
 	if pause_modal != null: pause_modal.visible = false
 	if den_modal != null: den_modal.visible = false

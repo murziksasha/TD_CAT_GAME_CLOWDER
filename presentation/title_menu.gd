@@ -6,6 +6,7 @@ const SimSaveManager = preload("res://sim/save_manager.gd")
 const WoodTheme = preload("res://presentation/wood_theme.gd")
 
 signal play_pressed
+signal story_pressed
 signal build_alley_pressed
 signal daily_rewards_pressed
 signal weekly_challenge_pressed
@@ -131,6 +132,10 @@ func _build_ui() -> void:
 		visible = false
 		play_pressed.emit()
 	, Color(0.42, 0.95, 0.48))
+
+	_add_menu_btn(center_vbox, "Story Campaign", func():
+		story_pressed.emit()
+	, Color(0.98, 0.84, 0.52))
 
 	daily_btn = _add_menu_btn(center_vbox, "Daily Golden Bones & Challenge", func():
 		daily_rewards_pressed.emit()

@@ -111,6 +111,11 @@ func get_default_profile() -> Dictionary:
 			"skipped": false,
 			"step": 0
 		},
+		"story_progress": {
+			"seen_scenes": [],
+			"completed_chapters": [],
+			"last_scene_id": ""
+		},
 		"mastery": {
 			"pip": 0,
 			"nibs": 0,
