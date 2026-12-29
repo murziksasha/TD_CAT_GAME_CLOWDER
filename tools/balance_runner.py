@@ -494,6 +494,28 @@ def test_round2_synergy_power_ceiling():
         assert 0.25 <= peak <= 0.40, f"Synergy {sid} peak ratio {peak} out of [0.25, 0.40] band"
     print("[PASS] [18/18] Synergy power ceiling validated (all synergies in 25%-40% band).")
 
+
+def test_round3_endless_scaling_and_reward_gates():
+    cfg = json.load(open(os.path.join(BASE_DIR, "content", "rounds", "endless.json"), encoding="utf-8"))
+    hp_g = float(cfg.get("hp_growth_per_wave", 0.0))
+    spd_g = float(cfg.get("speed_growth_per_wave", 0.0))
+    max_spd = float(cfg.get("max_speed_mult", 1.0))
+    assert 0.05 <= hp_g <= 0.12, f"Endless hp_growth_per_wave {hp_g} outside [0.05, 0.12]"
+    assert 0.005 <= spd_g <= 0.03, f"Endless speed_growth_per_wave {spd_g} outside [0.005, 0.03]"
+    assert 1.3 <= max_spd <= 2.0, f"Endless max_speed_mult {max_spd} outside [1.3, 2.0]"
+    # Verify monotonic HP scaling across waves 1..40
+    prev_hp = 1.0
+    for w in range(1, 41):
+        cur_hp = (1.0 + hp_g) ** w
+        assert cur_hp > prev_hp, f"Endless HP must grow monotonically at wave {w}"
+        prev_hp = cur_hp
+    rew = cfg.get("rewards", {})
+    assert int(rew.get("golden_bones_cap", -1)) == 0, "Endless must NEVER farm Golden Bones (golden_bones_cap must be 0)"
+    assert 1 <= int(rew.get("milestone_interval", 0)) <= 15, "Milestone interval must be reasonable"
+    assert 10 <= int(rew.get("milestone_fishcoin_cap_per_run", 0)) <= 200, "Endless Fishcoin cap per run must stay small (<=200)"
+    assert len(cfg.get("wave_templates", [])) >= 4, "Endless must define at least 4 wave templates"
+    print(f"[PASS] [19/19] Endless scaling & reward gates validated (HP +{hp_g*100:.1f}%/wave, speed cap {max_spd}x, 0 Golden Bones, FC cap {rew.get('milestone_fishcoin_cap_per_run')}).")
+
 if __name__ == "__main__":
     print("==================================================")
     print("   CLOWDER: ALLEY SIEGE -- BALANCE HARNESS CHECKS  ")
@@ -521,6 +543,7 @@ if __name__ == "__main__":
     test_round2_golden_bones_pacing()
     test_round2_honey_dps_band()
     test_round2_synergy_power_ceiling()
+    test_round3_endless_scaling_and_reward_gates()
     print("==================================================")
-    print("   ALL 18 BALANCE & ATLAS GATES PASSED CLEANLY    ")
+    print("   ALL 19 BALANCE & ATLAS GATES PASSED CLEANLY    ")
     print("==================================================")

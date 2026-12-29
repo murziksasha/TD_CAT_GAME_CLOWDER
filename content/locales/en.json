@@ -186,5 +186,10 @@
   "settings.import_save": "Import Save...",
   "settings.confirm_import_title": "Confirm Save Import",
   "settings.import_success": "Save imported successfully!",
-  "settings.import_invalid": "Invalid save file. Current profile untouched."
+  "settings.import_invalid": "Invalid save file. Current profile untouched.",
+  "endless.continue_btn": "Endless Mode",
+  "endless.tab_top100": "Top 100",
+  "endless.tab_records": "Endless Records",
+  "endless.best_round": "Best Round",
+  "endless.cats_used": "Cats Used"
 }

@@ -44,6 +44,7 @@ const SettingsModal = preload("res://presentation/settings_modal.gd")
 const LeaderboardModal = preload("res://presentation/leaderboard_modal.gd")
 const CoopModal = preload("res://presentation/coop_modal.gd")
 const SimLeaderboardManager = preload("res://sim/leaderboard_manager.gd")
+const SimEndless = preload("res://sim/endless.gd")
 const NetworkManager = preload("res://network/network_manager.gd")
 
 # UI node references
@@ -807,9 +808,16 @@ func _setup_extended_ui() -> void:
 	res_btn_hbox.add_theme_constant_override("separation", 18)
 	res_vbox.add_child(res_btn_hbox)
 	
+	results_endless_btn = Button.new()
+	results_endless_btn.text = "♾️ Endless Mode"
+	results_endless_btn.custom_minimum_size = Vector2(155, 42)
+	results_endless_btn.visible = false
+	results_endless_btn.pressed.connect(_on_continue_endless)
+	res_btn_hbox.add_child(results_endless_btn)
+
 	results_retry_btn = Button.new()
 	results_retry_btn.text = "🔄 Retry Match"
-	results_retry_btn.custom_minimum_size = Vector2(160, 42)
+	results_retry_btn.custom_minimum_size = Vector2(150, 42)
 	results_retry_btn.pressed.connect(_on_results_retry)
 	res_btn_hbox.add_child(results_retry_btn)
 	
@@ -979,6 +987,22 @@ func _show_results_dialog(won: bool) -> void:
 			presentation_audio.play_victory()
 		else:
 			presentation_audio.play_defeat()
+	if results_endless_btn != null:
+		results_endless_btn.visible = won and not sim.endless_mode and testing_lab == null and current_mode != ALLEY_CRAWL_MODE
+	if not won and sim.endless_mode:
+		var e_cleared := sim.endless_rounds_cleared()
+		var used_cats: Array[String] = []
+		for t in sim.towers:
+			if not used_cats.has(t.cat_id):
+				used_cats.append(t.cat_id)
+		if lead_mgr != null:
+			lead_mgr.record_endless_run("AlleyKeeper", current_map_id, sim.current_round, sim.endless_start_round, used_cats, selected_loadout_hero_id, current_mode)
+		if save_mgr != null:
+			var rew := SimEndless.calculate_milestone_rewards(e_cleared, sim.endless_config)
+			var fc_rew := int(rew.get("fishcoin", 0))
+			if fc_rew > 0:
+				save_mgr.add_fishcoin(fc_rew)
+				save_mgr.save_profile()
 	if won:
 		results_title_lbl.text = "🏆 VICTORY — Alley Cleared!"
 		results_title_lbl.add_theme_color_override("font_color", Color(0.4, 1.0, 0.4))
@@ -1996,6 +2020,16 @@ func _on_settings_modal_changed() -> void:
 			localization.setup(lang)
 			_refresh_language_ui()
 			_update_ui()
+
+func _on_continue_endless() -> void:
+	if sim == null or not sim.enter_endless_mode():
+		return
+	if results_modal != null:
+		results_modal.visible = false
+	if actor_drawer != null:
+		actor_drawer.match_end_state = ""
+	match_paused = false
+	_update_ui()
 
 func _on_results_retry() -> void:
 	if results_modal != null:

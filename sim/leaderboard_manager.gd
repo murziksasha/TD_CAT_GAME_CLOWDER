@@ -6,6 +6,8 @@ const SAVE_PATH: String = "user://leaderboards.json"
 const SALT: String = "clowder_whiskers_deterministic_salt_v1"
 
 var entries: Array[Dictionary] = []
+var endless_records: Dictionary = {} # map_id -> Array[Dictionary]
+var save_path_override: String = ""
 
 func _init() -> void:
 	load_leaderboard()
@@ -99,13 +101,17 @@ func get_default_database() -> Array[Dictionary]:
 	result.sort_custom(func(a, b): return int(a.get("score", 0)) > int(b.get("score", 0)))
 	return result
 
+func _lb_path() -> String:
+	return save_path_override if not save_path_override.is_empty() else SAVE_PATH
+
 func load_leaderboard() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
+	var path := _lb_path()
+	if not FileAccess.file_exists(path):
 		entries = get_default_database()
 		save_leaderboard()
 		return true
 
-	var file = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var file = FileAccess.open(path, FileAccess.READ)
 	if not file:
 		entries = get_default_database()
 		return false
@@ -120,6 +126,12 @@ func load_leaderboard() -> bool:
 
 	var payload: Array = parsed.get("payload", [])
 	entries.clear()
+	endless_records.clear()
+	var raw_endless = parsed.get("endless_records", {})
+	if raw_endless is Dictionary:
+		for mk in raw_endless.keys():
+			if raw_endless[mk] is Array:
+				endless_records[str(mk)] = (raw_endless[mk] as Array).duplicate(true)
 	for item in payload:
 		if item is Dictionary:
 			entries.append(item)
@@ -141,12 +153,13 @@ func save_leaderboard() -> bool:
 	var checksum = (payload_json + SALT).sha256_text()
 
 	var envelope = {
-		"version": 1,
+		"version": 2,
 		"checksum": checksum,
-		"payload": entries
+		"payload": entries,
+		"endless_records": endless_records
 	}
 
-	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file = FileAccess.open(_lb_path(), FileAccess.WRITE)
 	if not file:
 		return false
 
@@ -220,3 +233,69 @@ func get_top_100(map_filter: String = "", mode_filter: int = -1) -> Array[Dictio
 		result.append(copy)
 
 	return result
+
+func record_endless_run(
+	player_name: String,
+	map_id: String,
+	best_round: int,
+	base_max_rounds: int,
+	cats_used: Array,
+	hero_id: String = "mittens",
+	mode: int = 0,
+	date_str: String = ""
+) -> Dictionary:
+	var clean_cats: Array[String] = []
+	for c in cats_used:
+		var cid := str(c)
+		if not cid.is_empty() and not clean_cats.has(cid):
+			clean_cats.append(cid)
+	clean_cats.sort()
+	var rec_date := date_str if not date_str.is_empty() else Time.get_date_string_from_system(true)
+	var rec := {
+		"name": player_name if not player_name.is_empty() else "AlleyKeeper",
+		"map": map_id,
+		"best_round": best_round,
+		"endless_cleared": maxi(0, best_round - base_max_rounds),
+		"cats_used": clean_cats,
+		"hero": hero_id if not hero_id.is_empty() else "mittens",
+		"mode": mode,
+		"date": rec_date
+	}
+	var list: Array = endless_records.get(map_id, [])
+	var prev_best := 0
+	for existing in list:
+		prev_best = maxi(prev_best, int(existing.get("best_round", 0)))
+	list.append(rec)
+	list.sort_custom(func(a, b): return int(a.get("best_round", 0)) > int(b.get("best_round", 0)))
+	if list.size() > 10:
+		list = list.slice(0, 10)
+	endless_records[map_id] = list
+	save_leaderboard()
+	var rank := -1
+	for i in range(list.size()):
+		if list[i] == rec:
+			rank = i + 1
+			break
+	return {
+		"is_new_record": best_round > prev_best,
+		"best_round": best_round,
+		"rank": rank
+	}
+
+func get_endless_records(map_filter: String = "") -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if not map_filter.is_empty():
+		var list: Array = endless_records.get(map_filter, [])
+		for item in list:
+			if item is Dictionary:
+				rows.append((item as Dictionary).duplicate(true))
+	else:
+		# Best record per map across all maps
+		for mk in endless_records.keys():
+			var list: Array = endless_records[mk]
+			if not list.is_empty() and list[0] is Dictionary:
+				rows.append((list[0] as Dictionary).duplicate(true))
+	rows.sort_custom(func(a, b): return int(a.get("best_round", 0)) > int(b.get("best_round", 0)))
+	for i in range(rows.size()):
+		rows[i]["rank"] = i + 1
+	return rows

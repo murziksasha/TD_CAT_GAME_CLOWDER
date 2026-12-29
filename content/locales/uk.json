@@ -186,5 +186,10 @@
   "settings.import_save": "Імпортувати збереження...",
   "settings.confirm_import_title": "Підтвердження імпорту",
   "settings.import_success": "Збереження успішно імпортовано!",
-  "settings.import_invalid": "Пошкоджений файл збереження. Поточний профіль не змінено."
+  "settings.import_invalid": "Пошкоджений файл збереження. Поточний профіль не змінено.",
+  "endless.continue_btn": "Нескінченний режим",
+  "endless.tab_top100": "Топ 100",
+  "endless.tab_records": "Рекорди нескінченного",
+  "endless.best_round": "Найкращий раунд",
+  "endless.cats_used": "Коти у загоні"
 }

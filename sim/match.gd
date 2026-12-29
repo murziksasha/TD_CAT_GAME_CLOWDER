@@ -11,6 +11,7 @@ const SimHero = preload("res://sim/hero.gd")
 const SimUnit = preload("res://sim/unit.gd")
 const SimProjectile = preload("res://sim/projectile.gd")
 const SimSpatialGrid = preload("res://sim/spatial_grid.gd")
+const SimEndless = preload("res://sim/endless.gd")
 
 var tick_counter: int = 0
 var mode: int = SimConstants.GameMode.SUNNY
@@ -29,6 +30,9 @@ var lives: int = 200
 var max_lives: int = 200
 var current_round: int = 0
 var max_rounds: int = 40
+var endless_mode: bool = false
+var endless_start_round: int = 0
+var endless_config: Dictionary = {}
 var match_won: bool = false
 var match_lost: bool = false
 
@@ -800,8 +804,23 @@ func _update_aura_buffs() -> void:
 		hero.aura_speed_mult = best_spd * 0.5
 		hero.aura_damage_bonus = int(floor(best_dmg * 0.5))
 
+func enter_endless_mode(p_cfg: Dictionary = {}) -> bool:
+	if match_lost or not match_won:
+		return false
+	endless_mode = true
+	match_won = false
+	endless_start_round = max_rounds
+	endless_config = p_cfg if not p_cfg.is_empty() else SimEndless.load_config()
+	return true
+
+func endless_rounds_cleared() -> int:
+	if not endless_mode:
+		return 0
+	var cleared := current_round - (1 if round_in_progress else 0)
+	return maxi(0, cleared - endless_start_round)
+
 func start_next_round() -> bool:
-	if round_in_progress or current_round >= max_rounds:
+	if round_in_progress or (not endless_mode and current_round >= max_rounds):
 		return false
 		
 	current_round += 1
@@ -814,7 +833,11 @@ func start_next_round() -> bool:
 		tower.midas_fraction = 0.0
 	
 	var rkey = str(current_round)
-	var rgroups: Array = round_data.get("rounds", {}).get(rkey, [])
+	var rgroups: Array = []
+	if endless_mode and current_round > endless_start_round:
+		rgroups = SimEndless.generate_wave(current_round, endless_start_round, int(random.seed), endless_config)
+	else:
+		rgroups = round_data.get("rounds", {}).get(rkey, [])
 	var map_modifier := _round_map_modifier(current_round)
 	
 	var cur_delay = 0.0
@@ -899,6 +922,19 @@ func spawn_unit(config: Dictionary, path_s: float = 0.0) -> SimUnit:
 		u.layer_hp = u.body_hp
 		u.max_layer_hp = u.body_hp
 		
+	var hp_mult := float(config.get("hp_mult", 1.0))
+	if hp_mult > 1.001:
+		if u.is_rat:
+			u.body_hp = maxi(1, int(round(float(u.body_hp) * hp_mult)))
+			u.max_body_hp = u.body_hp
+			u.layer_hp = u.body_hp
+			u.max_layer_hp = u.body_hp
+		else:
+			u.layer_hp = maxi(1, int(round(float(u.layer_hp) * hp_mult)))
+			u.max_layer_hp = u.layer_hp
+	var spd_mult := float(config.get("speed_mult", 1.0))
+	if spd_mult > 1.001:
+		u.base_speed *= spd_mult
 	var srole := str(config.get("special_role", ""))
 	if not srole.is_empty():
 		u.special_role = srole
@@ -1134,7 +1170,7 @@ func _on_round_completed() -> void:
 	for tk in trick_cooldowns.keys():
 		trick_cooldowns[tk] = maxi(0, int(trick_cooldowns[tk]) - 1)
 		
-	if current_round >= max_rounds:
+	if not endless_mode and current_round >= max_rounds:
 		match_won = true
 
 func _tick_ground_zones(dt: float) -> void:
