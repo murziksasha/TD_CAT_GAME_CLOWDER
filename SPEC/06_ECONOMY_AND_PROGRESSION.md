@@ -154,3 +154,19 @@ $$\text{Mastery XP} = \text{damageDealtByThisCatType} \times 0.15 \times \text{m
   - Reaching Round 10+ (or Round 9+ in Sprint) on defeat grants `min(40, 10 + floor(round / 5) * 3)` consolation Fishcoin.
   - Every map tracks 0–3 stars alongside medals (Star 1: Win; Star 2: `>= 80%` starting lives left; Star 3: Map-specific objective). Each newly earned star grants `+25` Fishcoin once.
   - Backup `.bak` recovery automatically restores verified saves if the primary file is missing, corrupt, or fails SHA-256 verification.
+
+---
+
+## Round 2 Balance Tuning & Quantitative Gates
+
+To keep the in-match Kibble curve tight and prevent passive hoarding or a single dominant synergy, Round 2 establishes four automated balance gates in `tools/balance_runner.py` (Gates 15–18):
+
+| System | Before | After | Rationale |
+| :--- | :--- | :--- | :--- |
+| Saved Kibble Interest Cap | 3% / cap 75 | 3% / cap 60 | Keeps maximum R1–40 interest <= 12.5% of total Kibble income (11.9%), preventing passive hoarding from eclipsing pop income. |
+| No-Leak Round Bonus | `10 + round` | `8 + round` | Rewards clean play (~6% of R1–40 income) without trivializing early-game tower costs. |
+| Boss Bounties (Ironback / Burrow) | 45 / 60 | 50 / 75 | Makes R15–20 mini-boss and R40 Burrow takedowns feel punchy while staying ~3% of R1–60 income. |
+| Honey Cat Base Cost / Cooldown | 380 / 1.15s | 420 / 1.20s | Places Honey's base DPS-per-1k (1T: 1.98, Eff: 7.94) cleanly inside the combat cat band (1.31–5.71 / 1.85–18.71) while accounting for sticky slow utility. |
+| Synergies (Thermal / Voltaic / Ambush) | 45% / 40% / 35% | 35% / 35% / 30% | Keeps every synergy in a 25%–40% effective power band so no single duo dominates. |
+| Banner Mouse Speed Aura | +25% | +20% | Prevents stacked Banner mice from causing unfair sudden leaks on fast coats. |
+| Fishcoin Star Payout | 25 / new star | 25 / new star | 33 maps × 3 stars = 2,475 Fishcoin lifetime, matching the Fishcoin shop catalogue. |

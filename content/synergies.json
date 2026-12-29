@@ -10,11 +10,11 @@
         "freeze",
         "chill"
       ],
-      "bonus_damage_ratio": 0.45,
+      "bonus_damage_ratio": 0.35,
       "aoe_radius": 48,
-      "aoe_damage_ratio": 0.5,
+      "aoe_damage_ratio": 0.4,
       "color": "#66e0ff",
-      "desc": "Blast hitting a Frozen or Chilled target deals +45% damage and shatters frost in a 48px burst."
+      "desc": "Blast hitting a Frozen or Chilled target deals +35% damage and shatters frost in a 48px burst (40% AoE)."
     },
     "voltaic_corrosion": {
       "id": "voltaic_corrosion",
@@ -28,9 +28,9 @@
       "bonus_damage_ratio": 0,
       "chain_count": 3,
       "chain_radius": 85,
-      "chain_damage_ratio": 0.4,
+      "chain_damage_ratio": 0.35,
       "color": "#98ff66",
-      "desc": "Magic hitting a Corroded target chains to up to 3 nearby enemies within 85px for 40% damage."
+      "desc": "Magic hitting a Corroded target chains to up to 3 nearby enemies within 85px for 35% damage."
     },
     "marked_ambush": {
       "id": "marked_ambush",
@@ -43,9 +43,9 @@
         "mark",
         "hex"
       ],
-      "bonus_damage_ratio": 0.35,
+      "bonus_damage_ratio": 0.3,
       "color": "#ffd452",
-      "desc": "Claw or Bite hitting a Marked or Hexed target deals +35% bonus damage."
+      "desc": "Claw or Bite hitting a Marked or Hexed target deals +30% bonus damage."
     },
     "steam_scald": {
       "id": "steam_scald",
