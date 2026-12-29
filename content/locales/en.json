@@ -124,6 +124,12 @@
     "equipped": "Equipped",
     "unequip": "Unequip",
     "speed_5x": "5x",
-    "sprint_mode": "Sprint (18R)"
+    "sprint_mode": "Sprint (18R)",
+    "stars_label": "Stars",
+    "star_new_fc": "New Star Bonus",
+    "golden_courier": "Golden Courier Mouse",
+    "consolation_fc": "Consolation Fishcoin",
+    "map_theme": "Map Theme",
+    "pedestal": "Pedestal"
   }
 }

@@ -132,6 +132,9 @@ func setup(
 		SimConstants.GameMode.SUNNY:
 			lives = 200
 			max_rounds = 40
+		SimConstants.GameMode.SPRINT:
+			lives = 120
+			max_rounds = 18
 		SimConstants.GameMode.ALLEY:
 			lives = 150
 			max_rounds = 60
@@ -841,6 +844,13 @@ func start_next_round() -> bool:
 			cur_delay += spacing
 			spawn_seq_idx += 1
 			
+	# Deterministic Rare Golden Courier Mouse on every 9th round
+	if current_round >= 9 and current_round % 9 == 0:
+		var courier_path: int = int(active_paths[0]) if not active_paths.is_empty() else 0
+		pending_spawns.append({
+			"delay": maxf(1.5, cur_delay * 0.45),
+			"config": {"coat": "rust", "special_role": "golden_courier", "path_index": courier_path}
+		})
 	replay.log_action(tick_counter, "start_round", {"round": current_round})
 	return true
 
@@ -877,6 +887,13 @@ func spawn_unit(config: Dictionary, path_s: float = 0.0) -> SimUnit:
 		u.layer_hp = u.body_hp
 		u.max_layer_hp = u.body_hp
 		
+	var srole := str(config.get("special_role", ""))
+	if not srole.is_empty():
+		u.special_role = srole
+		if srole == "golden_courier":
+			u.base_speed *= 1.35
+			u.layer_hp = maxi(4, int(current_round / 3))
+			u.max_layer_hp = u.layer_hp
 	u.path_index = int(config.get("path_index", 0))
 	if u.path_index >= 0 and u.path_index < paths.size():
 		u.path_id = paths[u.path_index].id
@@ -984,6 +1001,9 @@ func tick() -> void:
 				hero._recalculate_stats()
 				_note_presentation("status", {"id": -1, "status": "last_thread", "x": hero.position.x, "y": hero.position.y})
 			
+			if u.special_role == "golden_courier":
+				u.is_alive = false
+				continue
 			lives -= leak_rbe
 			round_leaks += leak_rbe
 			leak_history.append({
@@ -1017,8 +1037,14 @@ func _on_round_completed() -> void:
 	if round_leaks == 0:
 		no_leak_streak += 1
 		best_no_leak_streak = maxi(best_no_leak_streak, no_leak_streak)
+		var nl_bonus := economy.add_no_leak_bonus(current_round)
+		if nl_bonus > 0:
+			round_kibble_breakdown["no_leak_bonus"] = int(round_kibble_breakdown.get("no_leak_bonus", 0)) + nl_bonus
 	else:
 		no_leak_streak = 0
+	var int_bonus := economy.add_saved_kibble_interest()
+	if int_bonus > 0:
+		round_kibble_breakdown["interest"] = int(round_kibble_breakdown.get("interest", 0)) + int_bonus
 	var extra_round_kibble := int(expansion_effects.get("end_round_kibble_flat", 0))
 	if extra_round_kibble != 0:
 		economy.kibble = maxi(0, economy.kibble + extra_round_kibble)
@@ -1423,6 +1449,17 @@ func _process_hit_result(src_tower: SimTower, unit: SimUnit, hit_res: Dictionary
 		var bonus_mult = 1.20 if skim_bonus_active else 1.00
 		var kibble_earned := int(round(float(economy.add_pop_damage(hit_res.hp_removed, current_round, hit_res.shell_bounty)) * bonus_mult))
 		round_kibble_breakdown["pops"] = int(round_kibble_breakdown.get("pops", 0)) + kibble_earned
+		if not unit.is_alive:
+			if unit.is_rat:
+				var bounty := economy.add_boss_bounty(unit.unit_type)
+				if bounty > 0:
+					round_kibble_breakdown["bounty"] = int(round_kibble_breakdown.get("bounty", 0)) + bounty
+					_note_presentation("kibble", {"amount": bounty, "s": unit.s, "source": "bounty"})
+			elif unit.special_role == "golden_courier":
+				var burst := 80 + 4 * current_round
+				economy.kibble += burst
+				round_kibble_breakdown["bounty"] = int(round_kibble_breakdown.get("bounty", 0)) + burst
+				_note_presentation("kibble", {"amount": burst, "s": unit.s, "source": "courier"})
 		_note_presentation("kibble", {"amount": kibble_earned, "s": unit.s})
 		if src_tower != null:
 			_award_bub_midas(src_tower, int(hit_res.hp_removed), unit.s)

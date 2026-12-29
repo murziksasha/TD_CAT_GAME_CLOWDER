@@ -450,8 +450,12 @@ func _init_simulation(p_map_id: String = "", p_mode: int = -1) -> void:
 	sim = SimMatch.new()
 	var mice_data = _load_json("res://content/mice.json")
 	var rats_data = _load_json("res://content/rats.json")
-	var campaign_rounds = _load_json("res://content/rounds/campaign.json")
-	var round_data = campaign_rounds if not campaign_rounds.is_empty() else _load_json("res://content/rounds/sunny.json")
+	var round_data: Dictionary = {}
+	if current_mode == SimConstants.GameMode.SPRINT:
+		round_data = _load_json("res://content/rounds/sprint.json")
+	if round_data.is_empty():
+		var campaign_rounds = _load_json("res://content/rounds/campaign.json")
+		round_data = campaign_rounds if not campaign_rounds.is_empty() else _load_json("res://content/rounds/sunny.json")
 	var map_data = _load_json("res://content/maps/%s.json" % current_map_id)
 	
 	var cat_bps := _load_cat_catalog()
@@ -971,8 +975,26 @@ func _show_results_dialog(won: bool) -> void:
 				feat_names.append(fname)
 	var feat_summary := "%d (%s)" % [total_feats, ", ".join(feat_names)] if total_feats > 0 else "0"
 
-	results_stats_lbl.text = "Rounds: %d/%d | Lives Left: %d | Peak Kibble: %d | Feats Taken: %s" % [
-		sim.current_round, sim.max_rounds, sim.lives, sim.peak_kibble, feat_summary
+	var star_str := ""
+	if won and save_mgr != null and testing_lab == null and current_mode != ALLEY_CRAWL_MODE:
+		var m_summary := {
+			"won": true,
+			"starting_lives": sim.max_lives,
+			"ending_lives": sim.lives,
+			"cats_sold": sim.sells_count,
+			"max_cats_fielded": sim.max_cats_placed,
+			"tricks_used": sim.tricks_used_count,
+			"total_kibble_spent": sim.total_kibble_spent,
+			"best_no_leak_streak": sim.best_no_leak_streak
+		}
+		var star_res := SimStars.record_map_stars(save_mgr, current_map_id, sim.map_data, m_summary)
+		save_mgr.save_profile()
+		var sc := int(star_res.get("stars", 0))
+		star_str = " | Stars: %s" % ("★".repeat(sc) + "☆".repeat(3 - sc))
+		if int(star_res.get("fishcoin_awarded", 0)) > 0:
+			star_str += " (+%d FC)" % int(star_res["fishcoin_awarded"])
+	results_stats_lbl.text = "Rounds: %d/%d | Lives Left: %d | Peak Kibble: %d | Feats Taken: %s%s" % [
+		sim.current_round, sim.max_rounds, sim.lives, sim.peak_kibble, feat_summary, star_str
 	]
 	
 	if sim.leak_history.is_empty():
@@ -1782,6 +1804,8 @@ func _sync_equipped_cosmetics() -> void:
 	var eq := save_mgr.get_equipped_cosmetics()
 	if actor_drawer != null:
 		actor_drawer.equipped_cosmetics = eq
+	if world_drawer != null:
+		world_drawer.active_map_theme = str(eq.get("global", {}).get("map_theme", ""))
 	queue_redraw()
 
 func _open_daily_rewards() -> void:
@@ -1825,6 +1849,8 @@ func _apply_comfort_settings() -> void:
 	var s: Dictionary = save_mgr.data.get("settings", {})
 	if combat_vfx != null:
 		combat_vfx.reduced = bool(s.get("vfx_reduced", false))
+	if world_drawer != null:
+		world_drawer.vfx_reduced = bool(s.get("vfx_reduced", false))
 		var shake := str(s.get("screen_shake", "low")).to_lower()
 		combat_vfx.shake_mode = 0 if shake == "off" else (2 if shake == "full" else 1)
 	if presentation_audio != null:
@@ -2061,6 +2087,8 @@ func _process(delta: float) -> void:
 	interpolation_alpha = minf(1.0, interpolation_alpha + delta / maxf(0.001, get_physics_process_delta_time()))
 	if actor_drawer != null:
 		actor_drawer.advance(delta)
+	if world_drawer != null:
+		world_drawer.anim_time += delta
 	if combat_vfx != null:
 		combat_vfx.advance(delta)
 		if world_camera != null:

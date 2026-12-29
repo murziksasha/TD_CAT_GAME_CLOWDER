@@ -74,6 +74,100 @@
       "category": "title",
       "price": 5,
       "desc": "Legendary stealth title of alley masters."
+    },
+    {
+      "id": "hat_crown_yarn",
+      "name": "Crown of Yarn",
+      "category": "hat",
+      "price": 10,
+      "desc": "A gleaming golden crown spun from royal alley yarn."
+    },
+    {
+      "id": "hat_tricorne",
+      "name": "Captain's Tricorne",
+      "category": "hat",
+      "price": 8,
+      "desc": "Weathered harbor captain hat with brass trim."
+    },
+    {
+      "id": "hat_royal_beret",
+      "name": "Royal Feathered Beret",
+      "category": "hat",
+      "price": 12,
+      "desc": "Crimson velvet beret topped with a silk plume."
+    },
+    {
+      "id": "hat_wizard_astral",
+      "name": "Astral Wizard Hat",
+      "category": "hat",
+      "price": 10,
+      "desc": "Indigo star-stitched hat favored by midnight scholars."
+    },
+    {
+      "id": "sable_velvet_phantom",
+      "name": "Sable: Velvet Phantom",
+      "category": "mythic_skin",
+      "target_cat": "sable",
+      "price": 30,
+      "desc": "Midnight velvet cloak with gilded crescent clasps."
+    },
+    {
+      "id": "goldie_imperial_banker",
+      "name": "Goldie: Imperial Banker",
+      "category": "mythic_skin",
+      "target_cat": "goldie",
+      "price": 30,
+      "desc": "Brocade waistcoat, brass monocle, and minted gold pouch."
+    },
+    {
+      "id": "bub_alchemist_monarch",
+      "name": "Bub: Alchemist Monarch",
+      "category": "mythic_skin",
+      "target_cat": "bub",
+      "price": 35,
+      "desc": "Crowned alembic mantle with shimmering emerald vapor."
+    },
+    {
+      "id": "theme_winter_rooftops",
+      "name": "Map Theme: Winter Rooftops",
+      "category": "map_theme",
+      "price": 40,
+      "desc": "Crisp frost-lit twilight wash and drifting winter snow over any alley."
+    },
+    {
+      "id": "theme_night_lanterns",
+      "name": "Map Theme: Night Lanterns",
+      "category": "map_theme",
+      "price": 45,
+      "desc": "Warm indigo evening wash and glowing paper-lantern ambiance."
+    },
+    {
+      "id": "theme_royal_garden",
+      "name": "Map Theme: Royal Garden",
+      "category": "map_theme",
+      "price": 50,
+      "desc": "Verdant palace-courtyard tint with drifting blossom petals."
+    },
+    {
+      "id": "base_velvet_cushion",
+      "name": "Pedestal: Velvet Cushion",
+      "category": "base",
+      "price": 12,
+      "desc": "Plush crimson cushion with gold cord trim under your cat."
+    },
+    {
+      "id": "base_marble_plinth",
+      "name": "Pedestal: Marble Plinth",
+      "category": "base",
+      "price": 15,
+      "desc": "Carved ivory marble stand worthy of an alley champion."
+    },
+    {
+      "id": "base_golden_lotus",
+      "name": "Pedestal: Golden Lotus",
+      "category": "base",
+      "price": 18,
+      "desc": "Radiant animated golden lotus petals beneath your cat."
     }
   ]
 }

@@ -2,6 +2,11 @@ class_name WorldDraw
 extends RefCounted
 
 const SimMatch = preload("res://sim/match.gd")
+const CosmeticOverlay = preload("res://presentation/cosmetic_overlay.gd")
+
+var active_map_theme: String = ""
+var anim_time: float = 0.0
+var vfx_reduced: bool = false
 
 func draw_world(canvas: CanvasItem, grass: Texture2D, cobble: Texture2D, props: Dictionary, sim: SimMatch = null, leak_flash: float = 0.0) -> void:
 	var map_key := sim.map_id if sim != null else "sunny_gutter"
@@ -58,6 +63,7 @@ func draw_world(canvas: CanvasItem, grass: Texture2D, cobble: Texture2D, props: 
 	for packed_pts in path_list:
 		if packed_pts.size() >= 2:
 			_draw_entrance_exit(canvas, packed_pts[0], packed_pts[packed_pts.size() - 1], props, leak_flash)
+	_draw_map_theme_overlay(canvas)
 
 func path_points() -> PackedVector2Array:
 	return PackedVector2Array([Vector2(40, 100), Vector2(640, 100), Vector2(640, 400), Vector2(340, 400)])
@@ -297,3 +303,34 @@ func _draw_prop(canvas: CanvasItem, tex: Texture2D, pos: Vector2, height: float)
 	var scale := height / float(tex.get_height())
 	var width := float(tex.get_width()) * scale
 	canvas.draw_texture_rect(tex, Rect2(pos - Vector2(width * 0.5, height * 0.55), Vector2(width, height)), false, Color.WHITE)
+
+func _draw_map_theme_overlay(canvas: CanvasItem) -> void:
+	if active_map_theme.is_empty():
+		return
+	var pal := CosmeticOverlay.get_map_theme_palette(active_map_theme)
+	if pal.is_empty():
+		return
+	var tint: Color = pal.get("tint", Color(0, 0, 0, 0))
+	if tint.a > 0.0:
+		canvas.draw_rect(Rect2(0, 0, 1280, 720), tint)
+	if vfx_reduced:
+		return
+	var amb := str(pal.get("ambient", ""))
+	var accent: Color = pal.get("accent", Color.WHITE)
+	if amb == "snow":
+		for i in range(28):
+			var sx := fmod(float(i) * 47.0 + anim_time * 18.0 + sin(anim_time + float(i)) * 12.0, 1280.0)
+			var sy := fmod(float(i) * 29.0 + anim_time * (26.0 + float(i % 5) * 6.0), 720.0)
+			canvas.draw_circle(Vector2(sx, sy), 2.2 + float(i % 2), Color(accent.r, accent.g, accent.b, 0.72))
+	elif amb == "lanterns":
+		for i in range(12):
+			var lx := fmod(float(i) * 113.0 + sin(anim_time * 0.7 + float(i)) * 18.0, 1240.0) + 20.0
+			var ly := 80.0 + fmod(float(i) * 61.0 + cos(anim_time * 0.6 + float(i)) * 14.0, 560.0)
+			var pulse := 0.14 + 0.08 * sin(anim_time * 2.5 + float(i))
+			canvas.draw_circle(Vector2(lx, ly), 22.0, Color(accent.r, accent.g, accent.b, pulse))
+			canvas.draw_circle(Vector2(lx, ly), 3.0, Color(1.0, 0.94, 0.72, 0.85))
+	elif amb == "petals":
+		for i in range(22):
+			var px := fmod(float(i) * 63.0 + anim_time * 24.0, 1280.0)
+			var py := fmod(float(i) * 37.0 + anim_time * 16.0 + sin(anim_time * 1.6 + float(i)) * 10.0, 720.0)
+			canvas.draw_circle(Vector2(px, py), 3.0, Color(accent.r, accent.g, accent.b, 0.68))

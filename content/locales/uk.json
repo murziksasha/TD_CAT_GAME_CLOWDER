@@ -124,6 +124,12 @@
     "equipped": "Одягнено",
     "unequip": "Зняти",
     "speed_5x": "5x",
-    "sprint_mode": "Спринт (18Р)"
+    "sprint_mode": "Спринт (18Р)",
+    "stars_label": "Зірки",
+    "star_new_fc": "Бонус за нову зірку",
+    "golden_courier": "Золота Миша-Кур'єр",
+    "consolation_fc": "Втішні Рибомонети",
+    "map_theme": "Тема мапи",
+    "pedestal": "П'єдестал"
   }
 }
