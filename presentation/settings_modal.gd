@@ -4,6 +4,7 @@ extends PanelContainer
 
 const SimSaveManager = preload("res://sim/save_manager.gd")
 const PresentationAccessibility = preload("res://presentation/accessibility.gd")
+const SimSaveTransfer = preload("res://sim/save_transfer.gd")
 
 signal closed
 signal settings_changed
@@ -18,6 +19,11 @@ var colorblind_btn: OptionButton
 var high_contrast_check: CheckBox
 var keybind_buttons: Dictionary = {}
 var listening_action: String = ""
+var save_status_lbl: Label
+var export_dialog: FileDialog
+var import_dialog: FileDialog
+var import_confirm_dialog: ConfirmationDialog
+var _pending_import_path: String = ""
 var audio_slider: HSlider
 var music_slider: HSlider
 var sfx_slider: HSlider
@@ -311,6 +317,56 @@ func _build_ui() -> void:
 
 	root_vbox.add_child(HSeparator.new())
 
+
+	# 5b. Save Profile Export / Import
+	var save_hdr := Label.new()
+	save_hdr.text = "Save Profile Backup (Export / Import):"
+	save_hdr.add_theme_font_size_override("font_size", 13)
+	save_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	root_vbox.add_child(save_hdr)
+
+	var save_btn_row := HBoxContainer.new()
+	save_btn_row.add_theme_constant_override("separation", 10)
+	root_vbox.add_child(save_btn_row)
+
+	var export_btn := Button.new()
+	export_btn.text = "Export Save..."
+	export_btn.custom_minimum_size = Vector2(160, 34)
+	export_btn.pressed.connect(_on_export_save_pressed)
+	save_btn_row.add_child(export_btn)
+
+	var import_btn := Button.new()
+	import_btn.text = "Import Save..."
+	import_btn.custom_minimum_size = Vector2(160, 34)
+	import_btn.pressed.connect(_on_import_save_pressed)
+	save_btn_row.add_child(import_btn)
+
+	save_status_lbl = Label.new()
+	save_status_lbl.text = ""
+	save_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_status_lbl.add_theme_font_size_override("font_size", 12)
+	save_btn_row.add_child(save_status_lbl)
+
+	export_dialog = FileDialog.new()
+	export_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	export_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	export_dialog.filters = PackedStringArray(["*.json ; Clowder Save Profile"])
+	export_dialog.current_file = "clowder_profile_export.json"
+	export_dialog.file_selected.connect(_on_export_file_selected)
+	add_child(export_dialog)
+
+	import_dialog = FileDialog.new()
+	import_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	import_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	import_dialog.filters = PackedStringArray(["*.json ; Clowder Save Profile"])
+	import_dialog.file_selected.connect(_on_import_file_selected)
+	add_child(import_dialog)
+
+	import_confirm_dialog = ConfirmationDialog.new()
+	import_confirm_dialog.title = "Confirm Save Import"
+	import_confirm_dialog.confirmed.connect(_on_import_confirmed)
+	add_child(import_confirm_dialog)
+
 	# 6. Permanent Coat Shape Strip (12 coats from Stage 3)
 	var coat_hdr := Label.new()
 	coat_hdr.text = "Coat Shape Language (Always Active):"
@@ -474,3 +530,46 @@ func _input(event: InputEvent) -> void:
 		_refresh_keybind_buttons()
 		settings_changed.emit()
 		get_viewport().set_input_as_handled()
+
+func _on_export_save_pressed() -> void:
+	if export_dialog != null:
+		export_dialog.popup_centered_ratio(0.6)
+
+func _on_export_file_selected(path: String) -> void:
+	var res := SimSaveTransfer.export_profile(save_mgr, path)
+	if save_status_lbl != null:
+		if bool(res.get("ok", false)):
+			save_status_lbl.text = "Exported save to %s" % path.get_file()
+		else:
+			save_status_lbl.text = "Export failed: %s" % str(res.get("reason", "error"))
+
+func _on_import_save_pressed() -> void:
+	if import_dialog != null:
+		import_dialog.popup_centered_ratio(0.6)
+
+func _on_import_file_selected(path: String) -> void:
+	var check := SimSaveTransfer.inspect_import_file(save_mgr, path)
+	if not bool(check.get("ok", false)):
+		if save_status_lbl != null:
+			save_status_lbl.text = "Invalid save (%s). Profile untouched." % str(check.get("reason", "error"))
+		return
+	_pending_import_path = path
+	var sm: Dictionary = check.get("summary", {})
+	if import_confirm_dialog != null:
+		import_confirm_dialog.dialog_text = "Import Level %d profile (%d Fishcoin, %d Golden Bones)?\nYour current save will be backed up first." % [
+			int(sm.get("level", 1)), int(sm.get("fishcoin", 0)), int(sm.get("golden_bones", 0))
+		]
+		import_confirm_dialog.popup_centered()
+
+func _on_import_confirmed() -> void:
+	if _pending_import_path.is_empty():
+		return
+	var res := SimSaveTransfer.commit_import_file(save_mgr, _pending_import_path, true)
+	_pending_import_path = ""
+	if bool(res.get("ok", false)):
+		_load_current_settings()
+		settings_changed.emit()
+		if save_status_lbl != null:
+			save_status_lbl.text = "Save imported successfully!"
+	elif save_status_lbl != null:
+		save_status_lbl.text = "Import failed: %s" % str(res.get("reason", "error"))

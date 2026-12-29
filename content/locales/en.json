@@ -180,5 +180,11 @@
   "settings.reduce_flashing": "Reduce Flashing & Hit Flashes",
   "settings.keybindings": "Hotkey Rebinding",
   "settings.reset_keys": "Reset Keys",
-  "settings.press_key": "Press key..."
+  "settings.press_key": "Press key...",
+  "settings.save_backup": "Save Profile Backup (Export / Import)",
+  "settings.export_save": "Export Save...",
+  "settings.import_save": "Import Save...",
+  "settings.confirm_import_title": "Confirm Save Import",
+  "settings.import_success": "Save imported successfully!",
+  "settings.import_invalid": "Invalid save file. Current profile untouched."
 }

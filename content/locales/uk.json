@@ -180,5 +180,11 @@
   "settings.reduce_flashing": "Зменшити спалахи та миготіння",
   "settings.keybindings": "Призначення клавіш",
   "settings.reset_keys": "Скинути клавіші",
-  "settings.press_key": "Натисніть клавішу..."
+  "settings.press_key": "Натисніть клавішу...",
+  "settings.save_backup": "Резервна копія профілю (Експорт / Імпорт)",
+  "settings.export_save": "Експортувати збереження...",
+  "settings.import_save": "Імпортувати збереження...",
+  "settings.confirm_import_title": "Підтвердження імпорту",
+  "settings.import_success": "Збереження успішно імпортовано!",
+  "settings.import_invalid": "Пошкоджений файл збереження. Поточний профіль не змінено."
 }
