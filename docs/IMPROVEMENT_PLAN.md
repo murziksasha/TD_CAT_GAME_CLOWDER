@@ -174,12 +174,12 @@ This document specifies the four-phase gameplay, retention, combat depth, and co
 
 ## Documentation & Verification Checklist
 
-- [ ] `docs/IMPROVEMENT_PLAN.md` committed
-- [ ] Phase 1 implemented + tests passing + committed
-- [ ] Phase 2 implemented + tests passing + committed
-- [ ] Phase 3 implemented + tests passing + committed
-- [ ] Phase 4 implemented + tests passing + committed
-- [ ] `package.json` updated with `test:godot` and `test:all` scripts
-- [ ] `README.md`, `AGENTS.md` (where rules/roster/tests changed), `SPEC/06_ECONOMY_AND_PROGRESSION.md`, `SPEC/08_SHOP_TRICKS_AND_COSMETICS.md`, `SPEC/09_MAPS_AND_ROUNDS.md` updated
-- [ ] Full test suite + Godot headless parse/boot check passing
+- [x] `docs/IMPROVEMENT_PLAN.md` committed
+- [x] Phase 1 implemented + tests passing + committed
+- [x] Phase 2 implemented + tests passing + committed
+- [x] Phase 3 implemented + tests passing + committed
+- [x] Phase 4 implemented + tests passing + committed
+- [x] `package.json` updated with `test:godot` and `test:all` scripts
+- [x] `AGENTS.md` (where rules/roster/tests changed), `SPEC/06_ECONOMY_AND_PROGRESSION.md`, `SPEC/08_SHOP_TRICKS_AND_COSMETICS.md`, `SPEC/09_MAPS_AND_ROUNDS.md` updated
+- [x] Full test suite + Godot headless parse/boot check passing
 - [ ] Single PR opened into `feat/improve_gameplay`
