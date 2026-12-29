@@ -9,6 +9,9 @@ var shake_mode: int = 1 # 0 off, 1 low, 2 full
 var leak_flash: float = 0.0
 var shake_trauma: float = 0.0
 var shake_offset: Vector2 = Vector2.ZERO
+const MAX_KIBBLE_FLIGHTS := 24
+var kibble_flights: Array[Dictionary] = []
+var kibble_hud_target: Vector2 = Vector2(190.0, 28.0)
 
 func note(event: Dictionary) -> void:
 	var kind := str(event.get("type", ""))
@@ -30,6 +33,8 @@ func note(event: Dictionary) -> void:
 
 	var pos := Vector2(float(event.get("x", 0.0)), float(event.get("y", 0.0)))
 
+	if kind == "kibble" and not reduced:
+		_spawn_kibble_flight(pos, int(event.get("amount", 1)))
 	if kind == "pop":
 		var coat := str(event.get("coat", "")).to_lower()
 		var unit_type := str(event.get("unit_type", "")).to_lower()
@@ -199,7 +204,36 @@ func _spawn_pop_debris(pos: Vector2, coat: String, unit_type: String, is_rat: bo
 					"life": 0.32, "max_life": 0.32
 				})
 
+func _spawn_kibble_flight(pos: Vector2, amount: int) -> void:
+	if amount <= 0:
+		return
+	# Merge into an active nearby flight during heavy waves
+	if kibble_flights.size() >= MAX_KIBBLE_FLIGHTS:
+		var last := kibble_flights[kibble_flights.size() - 1]
+		last["amount"] = int(last.get("amount", 1)) + amount
+		return
+	kibble_flights.append({
+		"start": pos,
+		"pos": pos,
+		"target": kibble_hud_target,
+		"age": 0.0,
+		"life": 0.55,
+		"amount": amount
+	})
+
 func advance(delta: float) -> void:
+	var kf_next: Array[Dictionary] = []
+	for kf in kibble_flights:
+		kf["age"] = float(kf["age"]) + delta
+		var t := clampf(float(kf["age"]) / maxf(0.05, float(kf["life"])), 0.0, 1.0)
+		var ease_t := t * t * (3.0 - 2.0 * t)
+		var start_p: Vector2 = kf["start"]
+		var end_p: Vector2 = kf["target"]
+		var arc := Vector2(0, -sin(t * PI) * 42.0)
+		kf["pos"] = start_p.lerp(end_p, ease_t) + arc
+		if t < 1.0:
+			kf_next.append(kf)
+	kibble_flights = kf_next
 	leak_flash = maxf(0.0, leak_flash - delta)
 	if shake_mode <= 0 or shake_trauma <= 0.0:
 		shake_trauma = 0.0
@@ -286,6 +320,15 @@ func draw(canvas: CanvasItem) -> void:
 			"rainbow_prism":
 				canvas.draw_polygon([Vector2(-4, 5), Vector2(0, -6), Vector2(4, 5)], [Color(0.85, 0.60, 0.92, alpha)])
 		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	for kf in kibble_flights:
+		var kp: Vector2 = kf["pos"]
+		var kt := clampf(float(kf["age"]) / maxf(0.05, float(kf["life"])), 0.0, 1.0)
+		var ka := 1.0 - kt * 0.35
+		canvas.draw_circle(kp, 5.2, Color(0.98, 0.80, 0.24, ka))
+		canvas.draw_arc(kp, 5.2, 0.0, TAU, 12, Color(0.55, 0.34, 0.08, ka), 1.4)
+		if int(kf.get("amount", 1)) >= 10:
+			canvas.draw_string(ThemeDB.fallback_font, kp + Vector2(6, 4), "+%d" % int(kf["amount"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.94, 0.55, ka))
 
 	if leak_flash > 0.0:
 		var border_alpha := leak_flash * (0.28 if reduced else 0.45)

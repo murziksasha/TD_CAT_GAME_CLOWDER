@@ -22,13 +22,28 @@ const MASTERY_RANK_XP: Array[int] = [
 ]
 
 var data: Dictionary = {}
+var last_load_source: String = "default"
+var simulate_save_failure: bool = false
+var save_path_override: String = ""
+var backup_path_override: String = ""
+var tmp_path_override: String = ""
 
 func _init() -> void:
 	data = get_default_profile()
 
+func _save_path() -> String:
+	return save_path_override if not save_path_override.is_empty() else SAVE_PATH
+
+func _backup_path() -> String:
+	return backup_path_override if not backup_path_override.is_empty() else BACKUP_PATH
+
+func _tmp_path() -> String:
+	return tmp_path_override if not tmp_path_override.is_empty() else TMP_PATH
+
 func _blank_map_medals() -> Dictionary:
 	return {
 		"sunny": false,
+		"sprint": false,
 		"alley": false,
 		"night": false,
 		"last_whisker": false,
@@ -51,6 +66,29 @@ func get_default_profile() -> Dictionary:
 			"golden_bones": 0,
 			"owned_shop_ids": []
 		},
+		"equipped_cosmetics": {
+			"cats": {},
+			"global": {
+				"trail": "",
+				"frame": "",
+				"map_theme": "",
+				"flair": "",
+				"title": "",
+				"vfx": "",
+				"banner": ""
+			}
+		},
+		"daily_rewards": {
+			"last_claim_day": -1,
+			"streak": 0,
+			"freezes": 0,
+			"total_claims": 0,
+			"latest_seen_utc": 0,
+			"progress_day": -1,
+			"rounds_played_today": 0,
+			"challenge_completed_today": false
+		},
+		"map_stars": {},
 		"mastery": {
 			"pip": 0,
 			"nibs": 0,
@@ -60,7 +98,9 @@ func get_default_profile() -> Dictionary:
 			"nim": 0,
 			"goldie": 0,
 			"miso": 0,
-			"bub": 0
+			"marlow": 0,
+			"bub": 0,
+			"honey": 0
 		},
 		"mastery_rank10_claimed": {},
 		"medals": {
@@ -168,46 +208,90 @@ func compute_checksum(payload: Dictionary) -> String:
 func verify_checksum(payload: Dictionary, expected_checksum: String) -> bool:
 	return compute_checksum(payload) == expected_checksum
 
+func _try_load_file(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"ok": false, "reason": "missing", "payload": {}}
+	var file = FileAccess.open(path, FileAccess.READ)
+	if not file:
+		return {"ok": false, "reason": "unreadable", "payload": {}}
+	var content = file.get_as_text()
+	file.close()
+	var parsed = JSON.parse_string(content)
+	if parsed == null or not (parsed is Dictionary):
+		return {"ok": false, "reason": "invalid_json", "payload": {}}
+	var payload = parsed.get("payload", null)
+	if not (payload is Dictionary):
+		return {"ok": false, "reason": "invalid_payload", "payload": {}}
+	var checksum = str(parsed.get("checksum", ""))
+	if not verify_checksum(payload, checksum):
+		return {"ok": false, "reason": "checksum_mismatch", "payload": {}}
+	return {"ok": true, "reason": "ok", "payload": payload}
+
+# Recursively merge missing nested default keys without clobbering existing player data
+static func _migrate_dict(target: Dictionary, defaults: Dictionary) -> Dictionary:
+	var out := target.duplicate(true)
+	for k in defaults.keys():
+		if not out.has(k):
+			out[k] = defaults[k].duplicate(true) if (defaults[k] is Dictionary or defaults[k] is Array) else defaults[k]
+		elif out[k] is Dictionary and defaults[k] is Dictionary:
+			out[k] = _migrate_dict(out[k], defaults[k])
+	return out
+
+func _migrate_profile_schema(loaded: Dictionary) -> Dictionary:
+	var def := get_default_profile()
+	var merged := _migrate_dict(loaded, def)
+	# Ensure every map medal dict has all current mode keys
+	var medals: Dictionary = merged.get("medals", {})
+	var blank_m := _blank_map_medals()
+	for map_id in medals.keys():
+		if medals[map_id] is Dictionary:
+			medals[map_id] = _migrate_dict(medals[map_id], blank_m)
+	merged["medals"] = medals
+	return merged
+
 func load_profile() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
+	var primary_path := _save_path()
+	var backup_path := _backup_path()
+
+	if not FileAccess.file_exists(primary_path):
+		# Try backup before creating fresh default
+		var bak_res := _try_load_file(backup_path)
+		if bak_res["ok"]:
+			data = _migrate_profile_schema(bak_res["payload"])
+			last_load_source = "backup"
+			push_warning("Primary save missing; restored profile from backup.")
+			return true
 		data = get_default_profile()
+		last_load_source = "default"
 		save_profile()
 		return true
 
-	var file = FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if not file:
-		data = get_default_profile()
-		return false
+	var primary_res := _try_load_file(primary_path)
+	if primary_res["ok"]:
+		data = _migrate_profile_schema(primary_res["payload"])
+		last_load_source = "primary"
+		return true
 
-	var content = file.get_as_text()
-	file.close()
+	# Primary failed (corrupt or tampered): attempt backup recovery without touching .bak
+	var backup_res := _try_load_file(backup_path)
+	if backup_res["ok"]:
+		push_warning("Profile primary failed (%s); restored verified backup." % primary_res["reason"])
+		data = _migrate_profile_schema(backup_res["payload"])
+		last_load_source = "backup"
+		return true
 
-	var parsed = JSON.parse_string(content)
-	if parsed == null or not (parsed is Dictionary):
-		data = get_default_profile()
-		return false
-
-	var payload = parsed.get("payload", {})
-	var checksum = str(parsed.get("checksum", ""))
-
-	if not verify_checksum(payload, checksum):
-		push_warning("Profile checksum verification failed! Reverting to safe default.")
-		data = get_default_profile()
-		return false
-
-	data = payload
-	# Ensure all required top-level keys exist
-	var def = get_default_profile()
-	for k in def.keys():
-		if not data.has(k):
-			data[k] = def[k]
-	var mastery: Dictionary = data.get("mastery", {})
-	if not mastery.has("bub"):
-		mastery["bub"] = 0
-	data["mastery"] = mastery
-	return true
+	push_warning("Profile checksum verification failed! Reverting to safe default.")
+	data = get_default_profile()
+	last_load_source = "default"
+	return false
 
 func save_profile() -> bool:
+	if simulate_save_failure:
+		return false
+	var primary_path := _save_path()
+	var backup_path := _backup_path()
+	var tmp_path := _tmp_path()
+
 	var checksum = compute_checksum(data)
 	var root = {
 		"version": 1,
@@ -217,19 +301,98 @@ func save_profile() -> bool:
 	var content = JSON.stringify(root, "  ")
 
 	# Safe atomic write via temporary file
-	var tmp = FileAccess.open(TMP_PATH, FileAccess.WRITE)
+	var tmp = FileAccess.open(tmp_path, FileAccess.WRITE)
 	if not tmp:
 		return false
 	tmp.store_string(content)
 	tmp.flush()
 	tmp.close()
 
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.copy_absolute(SAVE_PATH, BACKUP_PATH)
-		DirAccess.remove_absolute(SAVE_PATH)
+	# Only back up primary if primary is valid, never overwrite a good .bak with corrupt primary
+	if FileAccess.file_exists(primary_path):
+		var primary_check := _try_load_file(primary_path)
+		if primary_check["ok"]:
+			DirAccess.copy_absolute(primary_path, backup_path)
+		DirAccess.remove_absolute(primary_path)
 
-	DirAccess.rename_absolute(TMP_PATH, SAVE_PATH)
+	DirAccess.rename_absolute(tmp_path, primary_path)
 	return true
+
+# ------------------------------------------------------------------------------
+# COSMETIC EQUIP & MAP UNLOCK HELPERS
+# ------------------------------------------------------------------------------
+
+func get_equipped_cosmetics() -> Dictionary:
+	var eq: Dictionary = data.get("equipped_cosmetics", {})
+	if not eq.has("cats"):
+		eq["cats"] = {}
+	if not eq.has("global"):
+		eq["global"] = {}
+	data["equipped_cosmetics"] = eq
+	return eq
+
+func get_cat_equipped_cosmetics(cat_id: String) -> Dictionary:
+	var eq := get_equipped_cosmetics()
+	var cats: Dictionary = eq.get("cats", {})
+	var entry = cats.get(cat_id, {})
+	return entry if entry is Dictionary else {}
+
+func equip_cosmetic(item_id: String, slot: String, target_cat: String = "") -> Dictionary:
+	# Empty item_id unequips the slot
+	if item_id != "" and not is_item_owned(item_id):
+		return {"success": false, "reason": "not_owned"}
+	var eq := get_equipped_cosmetics()
+	if target_cat != "":
+		var cats: Dictionary = eq.get("cats", {})
+		var cat_slots: Dictionary = cats.get(target_cat, {})
+		cat_slots[slot] = item_id
+		cats[target_cat] = cat_slots
+		eq["cats"] = cats
+	else:
+		var glob: Dictionary = eq.get("global", {})
+		glob[slot] = item_id
+		eq["global"] = glob
+	data["equipped_cosmetics"] = eq
+	save_profile()
+	return {"success": true, "item_id": item_id, "slot": slot, "target_cat": target_cat}
+
+func is_cosmetic_equipped(item_id: String, slot: String, target_cat: String = "") -> bool:
+	if item_id.is_empty():
+		return false
+	var eq := get_equipped_cosmetics()
+	if target_cat != "":
+		var cat_slots: Dictionary = eq.get("cats", {}).get(target_cat, {})
+		return str(cat_slots.get(slot, "")) == item_id
+	return str(eq.get("global", {}).get(slot, "")) == item_id
+
+func is_map_playable(map_id: String) -> bool:
+	if map_id == "sunny_gutter":
+		return true
+	var unlocked: Array = data.get("unlocked_maps", [])
+	if unlocked.has(map_id):
+		return true
+	# Never lock already-cleared maps (any earned medal or star preserves access)
+	var map_medals = data.get("medals", {}).get(map_id, {})
+	if map_medals is Dictionary:
+		for v in map_medals.values():
+			if bool(v):
+				return true
+	var stars_entry = data.get("map_stars", {}).get(map_id, {})
+	if stars_entry is Dictionary and int(stars_entry.get("stars", 0)) > 0:
+		return true
+	return false
+
+func get_map_stars(map_id: String) -> int:
+	var entry = data.get("map_stars", {}).get(map_id, {})
+	return int(entry.get("stars", 0)) if entry is Dictionary else 0
+
+func get_total_stars() -> int:
+	var total := 0
+	var all_stars: Dictionary = data.get("map_stars", {})
+	for k in all_stars.keys():
+		if all_stars[k] is Dictionary:
+			total += int(all_stars[k].get("stars", 0))
+	return total
 
 # ------------------------------------------------------------------------------
 # ACCOUNT XP & LEVEL PROGRESSION
@@ -443,6 +606,16 @@ func add_cat_mastery_xp(cat_id: String, xp_amount: int) -> Dictionary:
 # MATCH COMPLETION & MEDAL SYSTEM
 # ------------------------------------------------------------------------------
 
+func _mode_key_for_idx(mode_idx: int) -> String:
+	match mode_idx:
+		0: return "sunny"
+		1: return "alley"
+		2: return "night"
+		3: return "last_whisker"
+		4: return "bare_paw"
+		7: return "sprint"
+		_: return "alley"
+
 func record_match_completion(
 	map_id: String,
 	mode_idx: int,
@@ -453,8 +626,7 @@ func record_match_completion(
 	freeplay_rounds: int = 0,
 	modifier_id: String = ""
 ) -> Dictionary:
-	var mode_keys = ["sunny", "alley", "night", "last_whisker", "bare_paw"]
-	var mode_str = mode_keys[clampi(mode_idx, 0, mode_keys.size() - 1)]
+	var mode_str := _mode_key_for_idx(mode_idx)
 
 	# 1. Calculate Account XP
 	var mode_multipliers: Dictionary = levels_data.get("mode_multipliers", {})
@@ -492,6 +664,7 @@ func record_match_completion(
 	# 3. Currency rewards and Medals
 	var fishcoin_awarded = 0
 	var golden_bones_awarded = 0
+	var consolation_fishcoin = 0
 
 	if is_victory:
 		if not data["medals"].has(map_id):
@@ -505,6 +678,9 @@ func record_match_completion(
 			match mode_str:
 				"sunny":
 					fishcoin_awarded += 50
+				"sprint":
+					fishcoin_awarded += 35
+					golden_bones_awarded += 1
 				"alley":
 					fishcoin_awarded += 80
 					golden_bones_awarded += 1
@@ -521,6 +697,7 @@ func record_match_completion(
 			# Repeat clear rewards
 			match mode_str:
 				"sunny": fishcoin_awarded += 10
+				"sprint": fishcoin_awarded += 12
 				"alley": fishcoin_awarded += 15
 				"night": fishcoin_awarded += 20
 				"last_whisker": fishcoin_awarded += 25
@@ -532,6 +709,13 @@ func record_match_completion(
 
 		add_fishcoin(fishcoin_awarded)
 		add_golden_bones(golden_bones_awarded)
+	else:
+		# Defeat consolation Fishcoin after reaching a milestone (R10 standard, R9 Sprint)
+		var milestone_round := 9 if mode_str == "sprint" else 10
+		if rounds_cleared >= milestone_round:
+			consolation_fishcoin = mini(40, 10 + int(floor(float(rounds_cleared) / 5.0)) * 3)
+			fishcoin_awarded += consolation_fishcoin
+			add_fishcoin(consolation_fishcoin)
 
 	# 4. Drain unlock queue ceremony
 	var revealed_unlocks = drain_unlock_queue(2, 1, 1)
@@ -544,6 +728,7 @@ func record_match_completion(
 		"new_level": xp_res["new_level"],
 		"levels_gained": xp_res["levels_gained"],
 		"fishcoin_gained": fishcoin_awarded,
+		"consolation_fishcoin": consolation_fishcoin,
 		"golden_bones_gained": golden_bones_awarded,
 		"is_first_clear": is_first_clear and is_victory,
 		"mastery_gains": mastery_gains,

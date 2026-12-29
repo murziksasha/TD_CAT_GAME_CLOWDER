@@ -28,6 +28,10 @@ const PauseModal = preload("res://presentation/pause_modal.gd")
 const WoodTheme = preload("res://presentation/wood_theme.gd")
 const InsightsModal = preload("res://presentation/insights_modal.gd")
 const ShopModal = preload("res://presentation/shop_modal.gd")
+const DailyRewardsModal = preload("res://presentation/daily_rewards_modal.gd")
+const SimDailyRewards = preload("res://sim/daily_rewards.gd")
+const SimStars = preload("res://sim/stars.gd")
+const CosmeticOverlay = preload("res://presentation/cosmetic_overlay.gd")
 const SettingsModal = preload("res://presentation/settings_modal.gd")
 const LeaderboardModal = preload("res://presentation/leaderboard_modal.gd")
 const CoopModal = preload("res://presentation/coop_modal.gd")
@@ -59,6 +63,15 @@ var selected_loadout_tricks: Array[String] = ["tuna_strike", "night_lantern", "c
 var almanac_modal: AlmanacModal = null
 var insights_modal: InsightsModal = null
 var shop_modal: ShopModal = null
+var daily_rewards_modal: DailyRewardsModal = null
+var speed5_btn: Button = null
+var boss_bar_panel: PanelContainer = null
+var boss_bar_lbl: Label = null
+var boss_bar_progress: ProgressBar = null
+var kibble_toast_lbl: Label = null
+var kibble_toast_timer: float = 0.0
+var _last_seen_round_in_progress: bool = false
+var _daily_challenge_active: bool = false
 var settings_modal: SettingsModal = null
 var menu_hub_btn: Button = null
 var almanac_top_btn: Button = null
@@ -354,6 +367,28 @@ func _get_text_scale_factor() -> float:
 func _apply_wood_theme() -> void:
 	var scale_factor := _get_text_scale_factor()
 	WoodTheme.apply_to_tree($CanvasLayer/HUD, scale_factor)
+	if wave_strip != null:
+		var ws_style := StyleBoxFlat.new()
+		ws_style.bg_color = Color(0.24, 0.14, 0.08, 0.92)
+		ws_style.border_color = Color(0.75, 0.56, 0.25)
+		ws_style.set_border_width_all(1)
+		ws_style.content_margin_left = 8.0
+		ws_style.content_margin_right = 8.0
+		ws_style.content_margin_top = 0.0
+		ws_style.content_margin_bottom = 0.0
+		wave_strip.add_theme_stylebox_override("panel", ws_style)
+		wave_strip.offset_top = 36.0
+		wave_strip.offset_bottom = 72.0
+		if wave_title_lbl != null:
+			wave_title_lbl.add_theme_font_size_override("font_size", 11)
+		if incoming_info != null:
+			incoming_info.add_theme_font_size_override("font_size", 11)
+		if wave_chips_box != null:
+			for ch in wave_chips_box.get_children():
+				for sub in ch.get_children():
+					if sub is Label:
+						sub.add_theme_font_size_override("font_size", 11)
+		wave_strip.size = Vector2(wave_strip.size.x, 24.0)
 
 	# Theme dock scrollbar with matching wood & brass styling
 	var scroll_bg := StyleBoxFlat.new()
@@ -588,6 +623,14 @@ func _connect_ui_signals() -> void:
 		speed1_btn.pressed.connect(func(): _set_speed(1))
 		speed2_btn.pressed.connect(func(): _set_speed(2))
 		speed3_btn.pressed.connect(func(): _set_speed(3))
+		var sp_parent := speed3_btn.get_parent()
+		if sp_parent != null and sp_parent.get_node_or_null("Speed5Btn") == null:
+			speed5_btn = Button.new()
+			speed5_btn.name = "Speed5Btn"
+			speed5_btn.text = "5x"
+			speed5_btn.custom_minimum_size = Vector2(26, 20)
+			speed5_btn.pressed.connect(func(): _set_speed(5))
+			sp_parent.add_child(speed5_btn)
 		
 		target_priority_btn.pressed.connect(_on_cycle_target_priority)
 		target_first_btn.pressed.connect(func(): _set_target_priority(SimConstants.TargetPriority.FIRST))
@@ -905,6 +948,12 @@ func _show_results_dialog(won: bool) -> void:
 		return
 	results_modal.visible = true
 	MenuMotion.rebind(results_modal)
+	if actor_drawer != null:
+		actor_drawer.match_end_state = "victory" if won else "defeat"
+	if won and _daily_challenge_active and save_mgr != null:
+		_daily_challenge_active = false
+		SimDailyRewards.record_daily_challenge_completed(save_mgr, int(Time.get_unix_time_from_system()))
+		save_mgr.save_profile()
 	if won:
 		results_title_lbl.text = "🏆 VICTORY — Alley Cleared!"
 		results_title_lbl.add_theme_color_override("font_color", Color(0.4, 1.0, 0.4))
@@ -1558,7 +1607,29 @@ func _setup_meta_screens() -> void:
 	shop_modal = ShopModal.new()
 	shop_modal.setup(save_mgr)
 	shop_modal.visible = false
+	shop_modal.cosmetics_changed.connect(_sync_equipped_cosmetics)
 	$CanvasLayer/HUD.add_child(shop_modal)
+
+	daily_rewards_modal = DailyRewardsModal.new()
+	daily_rewards_modal.setup(save_mgr)
+	daily_rewards_modal.visible = false
+	daily_rewards_modal.launch_daily_challenge.connect(_on_launch_daily_challenge)
+	daily_rewards_modal.rewards_claimed.connect(func(_r): _update_profile_badge(); if title_menu != null: title_menu.update_profile_display(save_mgr))
+	$CanvasLayer/HUD.add_child(daily_rewards_modal)
+	_sync_equipped_cosmetics()
+	if kibble_toast_lbl == null:
+		kibble_toast_lbl = Label.new()
+		kibble_toast_lbl.name = "KibbleBreakdownToast"
+		kibble_toast_lbl.visible = false
+		kibble_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		kibble_toast_lbl.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		kibble_toast_lbl.offset_top = 74.0
+		kibble_toast_lbl.offset_bottom = 96.0
+		kibble_toast_lbl.add_theme_font_size_override("font_size", 12)
+		kibble_toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45))
+		kibble_toast_lbl.add_theme_color_override("font_outline_color", Color(0.12, 0.08, 0.04))
+		kibble_toast_lbl.add_theme_constant_override("outline_size", 3)
+		$CanvasLayer/HUD.add_child(kibble_toast_lbl)
 
 	settings_modal = SettingsModal.new()
 	settings_modal.setup(save_mgr, mouse_sprites)
@@ -1607,6 +1678,7 @@ func _setup_meta_screens() -> void:
 	$CanvasLayer/HUD.add_child(title_menu)
 
 	title_menu.play_pressed.connect(_open_map_select)
+	title_menu.daily_rewards_pressed.connect(_open_daily_rewards)
 	title_menu.build_alley_pressed.connect(_open_map_constructor)
 	title_menu.set_build_label(localization.text("ui.build_alley", "Build an Alley"))
 	title_menu.almanac_pressed.connect(_open_almanac)
@@ -1629,6 +1701,7 @@ func _setup_meta_screens() -> void:
 	MenuMotion.arm(map_select_modal)
 	MenuMotion.arm(almanac_modal)
 	MenuMotion.arm(shop_modal)
+	MenuMotion.arm(daily_rewards_modal)
 	MenuMotion.arm(results_modal)
 	MenuMotion.arm(map_constructor)
 
@@ -1651,6 +1724,9 @@ func _start_match_from_loadout(p_map_id: String, p_mode: int, hero_id: String, t
 	selected_loadout_hero_id = hero_id
 	selected_loadout_tricks = tricks.duplicate()
 	_close_all_modals()
+	if actor_drawer != null:
+		actor_drawer.match_end_state = ""
+	_last_seen_round_in_progress = false
 	current_map_id = p_map_id
 	current_mode = p_mode
 	if map_select_btn != null:
@@ -1674,6 +1750,7 @@ func _close_all_modals() -> void:
 	if almanac_modal != null: almanac_modal.visible = false
 	if insights_modal != null: insights_modal.visible = false
 	if shop_modal != null: shop_modal.visible = false
+	if daily_rewards_modal != null: daily_rewards_modal.visible = false
 	if settings_modal != null: settings_modal.visible = false
 	if leaderboard_modal != null: leaderboard_modal.visible = false
 	if coop_modal != null: coop_modal.visible = false
@@ -1698,6 +1775,25 @@ func _open_insights() -> void:
 		insights_modal._select_tree(insights_modal.current_tree)
 		WoodTheme.apply_to_tree(insights_modal, _get_text_scale_factor())
 		insights_modal.visible = true
+
+func _sync_equipped_cosmetics() -> void:
+	if save_mgr == null:
+		return
+	var eq := save_mgr.get_equipped_cosmetics()
+	if actor_drawer != null:
+		actor_drawer.equipped_cosmetics = eq
+	queue_redraw()
+
+func _open_daily_rewards() -> void:
+	_close_all_modals()
+	if daily_rewards_modal != null:
+		daily_rewards_modal.refresh()
+		daily_rewards_modal.visible = true
+		MenuMotion.rebind(daily_rewards_modal)
+
+func _on_launch_daily_challenge(p_map_id: String, p_mode: int, p_modifier: String) -> void:
+	_daily_challenge_active = true
+	_start_match_from_loadout(p_map_id, p_mode, "mittens", selected_loadout_tricks, p_modifier)
 
 func _open_shop(tab: String = "regular") -> void:
 	_close_all_modals()
@@ -1907,6 +2003,8 @@ func _set_speed(spd: int) -> void:
 	speed1_btn.disabled = (spd == 1)
 	speed2_btn.disabled = (spd == 2)
 	speed3_btn.disabled = (spd == 3)
+	if speed5_btn != null:
+		speed5_btn.disabled = (spd == 5)
 
 func _physics_process(_delta: float) -> void:
 	if sim == null:
@@ -1926,6 +2024,14 @@ func _physics_process(_delta: float) -> void:
 			previous_unit_s[unit.id] = unit.s
 	interpolation_alpha = 0.0
 			
+	# Detect round-end transition for daily play progress & Kibble breakdown toast
+	if _last_seen_round_in_progress and not sim.round_in_progress and not sim.match_lost:
+		if save_mgr != null and testing_lab == null:
+			SimDailyRewards.record_round_completed(save_mgr, int(Time.get_unix_time_from_system()))
+			save_mgr.save_profile()
+		_show_kibble_breakdown_toast(sim.current_round, sim.last_round_kibble_breakdown)
+	_last_seen_round_in_progress = sim.round_in_progress
+
 	# Check if round just finished and feats are pending
 	if not sim.round_in_progress and not feat_modal.visible:
 		_check_pending_feats()
@@ -1960,8 +2066,34 @@ func _process(delta: float) -> void:
 		if world_camera != null:
 			world_camera.offset = combat_vfx.shake_offset
 	_drain_presentation_log()
+	if kibble_toast_timer > 0.0:
+		kibble_toast_timer = maxf(0.0, kibble_toast_timer - delta)
+		if kibble_toast_timer <= 0.0 and kibble_toast_lbl != null:
+			kibble_toast_lbl.visible = false
 	balcony_hint_time = maxf(0.0, balcony_hint_time - delta)
 	queue_redraw()
+
+func _show_kibble_breakdown_toast(round_num: int, bd: Dictionary) -> void:
+	if kibble_toast_lbl == null or bd.is_empty():
+		return
+	var parts: Array[String] = []
+	var pops := int(bd.get("pops", 0))
+	var rbonus := int(bd.get("round_bonus", 0))
+	var noleak := int(bd.get("no_leak_bonus", 0))
+	var interest := int(bd.get("interest", 0))
+	var bounty := int(bd.get("bounty", 0))
+	var income := int(bd.get("income_cats", 0))
+	if pops > 0: parts.append("+%d %s" % [pops, _t("ui.kibble_pops", "pops")])
+	if rbonus > 0: parts.append("+%d %s" % [rbonus, _t("ui.kibble_round", "round")])
+	if noleak > 0: parts.append("+%d %s" % [noleak, _t("ui.kibble_no_leak", "no-leak")])
+	if interest > 0: parts.append("+%d %s" % [interest, _t("ui.kibble_interest", "interest")])
+	if bounty > 0: parts.append("+%d %s" % [bounty, _t("ui.kibble_bounty", "bounty")])
+	if income > 0: parts.append("+%d %s" % [income, _t("ui.kibble_cats", "cats")])
+	if parts.is_empty():
+		return
+	kibble_toast_lbl.text = "%s %d: %s" % [_t("ui.round", "Round"), round_num, " • ".join(parts)]
+	kibble_toast_lbl.visible = true
+	kibble_toast_timer = 3.6
 
 func _drain_presentation_log() -> void:
 	for event in sim.drain_presentation_log():
@@ -2194,6 +2326,8 @@ func _handle_left_click(screen_pos: Vector2) -> void:
 				var owner = coop_current_player if coop_mode_active else 1
 				var t = sim.place_tower(placing_cat_id, click_pos, owner)
 				if t != null:
+					if actor_drawer != null:
+						actor_drawer.trigger_tower_spring(t.instance_id)
 					if coach_step == 0:
 						coach_step = 1
 					coach_flash_hint = ""
@@ -2342,8 +2476,8 @@ func _update_inspector() -> void:
 		_update_upgrade_btn(path_b_btn, "path_b")
 		_update_upgrade_btn(path_c_btn, "path_c")
 		
-		var refund = int(floor(float(selected_tower.total_spent) * sim.economy.sell_refund_ratio))
-		sell_btn.text = "%s (+%d)" % [_t("ui.sell", "Sell"), refund]
+		var refund := sim.economy.get_sell_refund(selected_tower.total_spent)
+		sell_btn.text = "%s (+%d %s)" % [_t("ui.sell", "Sell"), refund, _t("ui.kibble", "Kibble")]
 		sell_btn.disabled = not sim.economy.allow_selling
 	elif selected_is_hero and sim.hero != null:
 		var h = sim.hero
@@ -2550,7 +2684,9 @@ func _crosspath_reason(path_key: String) -> String:
 func _upgrade_selected(path_key: String) -> void:
 	if selected_tower != null:
 		if sim.upgrade_tower(selected_tower, path_key):
-			combat_vfx.note({"type": "upgrade", "x": selected_tower.position.x, "y": selected_tower.position.y})
+			combat_vfx.note({"type": "upgrade", "tower_id": selected_tower.instance_id, "x": selected_tower.position.x, "y": selected_tower.position.y})
+			if actor_drawer != null:
+				actor_drawer.trigger_tower_spring(selected_tower.instance_id)
 			if coach_step == 2:
 				coach_step = 3
 				if save_mgr != null:
@@ -2806,12 +2942,12 @@ func _update_wave_strip() -> void:
 			chip.tooltip_text = "%s ×%d%s" % [kind, count, tag_str]
 			wave_chips_box.add_child(chip)
 		
-		if coat_key == "iron" and not threats.has("Iron: Claw immune"):
-			threats.append("Iron: Claw immune")
-		elif coat_key == "soot" and not threats.has("Soot: Blast immune"):
-			threats.append("Soot: Blast immune")
-		elif coat_key == "ink" and not threats.has("Ink: Magic immune"):
-			threats.append("Ink: Magic immune")
+		if coat_key == "iron" and not threats.has("Iron incoming: Claw won't work"):
+			threats.append("Iron incoming: Claw won't work")
+		elif coat_key == "soot" and not threats.has("Soot incoming: Blast won't work"):
+			threats.append("Soot incoming: Blast won't work")
+		elif coat_key == "ink" and not threats.has("Ink incoming: Magic won't work"):
+			threats.append("Ink incoming: Magic won't work")
 		elif coat_key == "frost" and not threats.has("Frost: Freeze/Chill immune"):
 			threats.append("Frost: Freeze/Chill immune")
 		elif coat_key == "porcelain" and not threats.has("Porcelain: Multi-layer shell"):
@@ -2821,8 +2957,9 @@ func _update_wave_strip() -> void:
 		elif rat_key != "" and not threats.has("Rat: High HP boss"):
 			threats.append("%s Rat: High HP boss" % rat_key.capitalize())
 			
-	if has_shadow and not threats.has("Shadow: Needs Night Eye"):
-		threats.append("Shadow: Needs Night Eye")
+	var sh_warn := _t("ui.warn_shadow", "Shadow incoming: bring Reveal")
+	if has_shadow and not threats.has(sh_warn):
+		threats.append(sh_warn)
 	if has_plated and not threats.has("Plated: Armor shell"):
 		threats.append("Plated: Armor shell")
 		

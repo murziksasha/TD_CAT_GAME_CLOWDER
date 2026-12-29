@@ -99,5 +99,31 @@
   "ui.map_publish_ask": "Open a pull request into new_maps on branch %s?",
   "ui.map_publish_need_save": "Save the alley first.",
   "ui.map_official": "That name belongs to an alley already in the game.",
-  "ui.map_write_fail": "Could not write the alley into the project. Start the game from the project folder."
+  "ui.map_write_fail": "Could not write the alley into the project. Start the game from the project folder.",
+  "ui": {
+    "kibble": "Kibble",
+    "round": "Round",
+    "kibble_pops": "pops",
+    "kibble_round": "round",
+    "kibble_no_leak": "no-leak",
+    "kibble_interest": "interest",
+    "kibble_bounty": "bounty",
+    "kibble_cats": "cats",
+    "warn_iron": "Iron incoming: Claw won't work",
+    "warn_soot": "Soot incoming: Blast won't work",
+    "warn_ink": "Ink incoming: Magic won't work",
+    "warn_frost": "Frost: Freeze/Chill immune",
+    "warn_shadow": "Shadow incoming: bring Reveal",
+    "daily_rewards": "Daily Golden Bones & Challenge",
+    "daily_claim": "Claim Daily Reward",
+    "daily_claimed": "Claimed Today",
+    "daily_streak": "Streak",
+    "daily_freezes": "Streak Freezes",
+    "royal_boutique": "Royal Boutique",
+    "equip": "Equip",
+    "equipped": "Equipped",
+    "unequip": "Unequip",
+    "speed_5x": "5x",
+    "sprint_mode": "Sprint (18R)"
+  }
 }

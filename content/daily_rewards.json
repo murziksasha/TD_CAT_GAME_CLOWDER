@@ -1,0 +1,31 @@
+{
+  "cycle_golden_bones": [
+    1,
+    1,
+    2,
+    1,
+    2,
+    2,
+    5
+  ],
+  "rounds_required": 5,
+  "freeze_earn_interval": 7,
+  "max_freezes": 2,
+  "milestone_interval": 28,
+  "milestone_fallback_golden_bones": 10,
+  "clock_rollback_tolerance_sec": 60,
+  "milestones": [
+    {
+      "day": 28,
+      "cosmetic_id": "hat_crown_milestone"
+    },
+    {
+      "day": 56,
+      "cosmetic_id": "flair_solar_purr"
+    },
+    {
+      "day": 84,
+      "cosmetic_id": "base_golden_lotus"
+    }
+  ]
+}

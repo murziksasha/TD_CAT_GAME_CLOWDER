@@ -67,6 +67,15 @@ var expansion_effects: Dictionary = {}
 var tricks_data: Dictionary = {}
 var trick_cooldowns: Dictionary = {}
 var lantern_reveal_time: float = 0.0
+var round_kibble_breakdown: Dictionary = {"pops": 0, "round_bonus": 0, "no_leak_bonus": 0, "interest": 0, "bounty": 0, "income_cats": 0}
+var last_round_kibble_breakdown: Dictionary = {}
+var round_leaks: int = 0
+var no_leak_streak: int = 0
+var best_no_leak_streak: int = 0
+var sells_count: int = 0
+var tricks_used_count: int = 0
+var max_cats_placed: int = 0
+var total_kibble_spent: int = 0
 var catnip_frenzy_time: float = 0.0
 
 # Loaded data repositories
@@ -460,6 +469,8 @@ func place_tower(cat_id: String, pos: Vector2, owner_id: int = 1) -> SimTower:
 	_update_aura_buffs()
 	_note_presentation("place", {"id": tower.instance_id, "cat": cat_id, "x": pos.x, "y": pos.y, "owner_id": owner_id})
 	
+	max_cats_placed = maxi(max_cats_placed, towers.size())
+	total_kibble_spent += price
 	replay.log_action(tick_counter, "place_tower", {"cat_id": cat_id, "pos": [pos.x, pos.y], "owner_id": owner_id})
 	return tower
 
@@ -515,6 +526,7 @@ func upgrade_tower(tower: SimTower, path_key: String) -> bool:
 	tower.apply_upgrade(path_key, price)
 	_update_aura_buffs()
 	_note_presentation("upgrade", {"id": tower.instance_id, "path": path_key, "tier": tower.tiers.get(path_key, 0)})
+	total_kibble_spent += int(check.get("price", 0))
 	replay.log_action(tick_counter, "upgrade_tower", {"tower_id": tower.instance_id, "path": path_key})
 	return true
 
@@ -522,6 +534,7 @@ func sell_tower(tower: SimTower) -> int:
 	if not economy.allow_selling:
 		return 0
 	var refund = economy.refund_sell(tower.total_spent)
+	sells_count += 1
 	_remove_tower_side_effects(tower)
 	towers.erase(tower)
 	_update_aura_buffs()
@@ -779,6 +792,8 @@ func start_next_round() -> bool:
 	current_round += 1
 	round_in_progress = true
 	pending_spawns.clear()
+	round_kibble_breakdown = {"pops": 0, "round_bonus": 0, "no_leak_bonus": 0, "interest": 0, "bounty": 0, "income_cats": 0}
+	round_leaks = 0
 	for tower in towers:
 		tower.midas_kibble_this_round = 0
 		tower.midas_fraction = 0.0
@@ -970,6 +985,7 @@ func tick() -> void:
 				_note_presentation("status", {"id": -1, "status": "last_thread", "x": hero.position.x, "y": hero.position.y})
 			
 			lives -= leak_rbe
+			round_leaks += leak_rbe
 			leak_history.append({
 				"round": current_round,
 				"unit_type": u.unit_type,
@@ -996,7 +1012,13 @@ func tick() -> void:
 		_on_round_completed()
 
 func _on_round_completed() -> void:
-	economy.add_end_of_round_bonus(current_round)
+	var r_bonus := economy.add_end_of_round_bonus(current_round)
+	round_kibble_breakdown["round_bonus"] = int(round_kibble_breakdown.get("round_bonus", 0)) + r_bonus
+	if round_leaks == 0:
+		no_leak_streak += 1
+		best_no_leak_streak = maxi(best_no_leak_streak, no_leak_streak)
+	else:
+		no_leak_streak = 0
 	var extra_round_kibble := int(expansion_effects.get("end_round_kibble_flat", 0))
 	if extra_round_kibble != 0:
 		economy.kibble = maxi(0, economy.kibble + extra_round_kibble)
@@ -1006,6 +1028,7 @@ func _on_round_completed() -> void:
 	if hero != null and hero.id == "pebble":
 		var pebble_bonus = hero.end_round_kibble_base + hero.end_round_kibble_per_lvl * hero.level
 		economy.kibble += pebble_bonus
+		round_kibble_breakdown["income_cats"] = int(round_kibble_breakdown.get("income_cats", 0)) + pebble_bonus
 		_note_presentation("kibble", {"amount": pebble_bonus, "x": hero.position.x, "y": hero.position.y})
 	
 	# Goldie income production
@@ -1036,7 +1059,9 @@ func _on_round_completed() -> void:
 					
 			economy.kibble += income
 			t.total_kibble_produced += income
+			round_kibble_breakdown["income_cats"] = int(round_kibble_breakdown.get("income_cats", 0)) + income
 			t.add_feat_xp(float(income) * 0.15)
+	last_round_kibble_breakdown = round_kibble_breakdown.duplicate(true)
 	
 	if skim_rounds_left > 0:
 		skim_rounds_left -= 1
@@ -1397,6 +1422,7 @@ func _process_hit_result(src_tower: SimTower, unit: SimUnit, hit_res: Dictionary
 		total_hp_removed += int(hit_res.hp_removed)
 		var bonus_mult = 1.20 if skim_bonus_active else 1.00
 		var kibble_earned := int(round(float(economy.add_pop_damage(hit_res.hp_removed, current_round, hit_res.shell_bounty)) * bonus_mult))
+		round_kibble_breakdown["pops"] = int(round_kibble_breakdown.get("pops", 0)) + kibble_earned
 		_note_presentation("kibble", {"amount": kibble_earned, "s": unit.s})
 		if src_tower != null:
 			_award_bub_midas(src_tower, int(hit_res.hp_removed), unit.s)
@@ -1436,6 +1462,7 @@ func _award_bub_midas(tower: SimTower, hp_removed: int, path_s: float) -> void:
 	tower.total_kibble_produced += earned
 	economy.kibble += earned
 	tower.add_feat_xp(float(earned) * 0.15)
+	round_kibble_breakdown["income_cats"] = int(round_kibble_breakdown.get("income_cats", 0)) + earned
 	_note_presentation("kibble", {"amount": earned, "s": path_s, "source": "midas", "tower_id": tower.instance_id})
 
 func _spawn_hit_children(path_s: float, children_configs: Array, path_idx: int = 0, p_id: String = "") -> void:
