@@ -10,6 +10,7 @@ const SimTower = preload("res://sim/tower.gd")
 const SimHero = preload("res://sim/hero.gd")
 const SimUnit = preload("res://sim/unit.gd")
 const SimProjectile = preload("res://sim/projectile.gd")
+const SimSpatialGrid = preload("res://sim/spatial_grid.gd")
 
 var tick_counter: int = 0
 var mode: int = SimConstants.GameMode.SUNNY
@@ -39,6 +40,13 @@ var towers: Array[SimTower] = []
 var hero: SimHero = null
 var units: Array[SimUnit] = []
 var projectiles: Array[SimProjectile] = []
+var _projectile_pool: Array[SimProjectile] = []
+var projectile_pool_reuses: int = 0
+const MAX_PROJECTILE_POOL: int = 256
+var spatial_grid: SimSpatialGrid = SimSpatialGrid.new()
+var _tower_by_id: Dictionary = {}
+var _tactical_units: Array[SimUnit] = []
+var _shield_units: Array[SimUnit] = []
 
 # Presentation-only output. The simulator writes events but never consumes them.
 var presentation_log: Array[Dictionary] = []
@@ -905,6 +913,7 @@ func spawn_unit(config: Dictionary, path_s: float = 0.0) -> SimUnit:
 		u.path_id = config.get("path_id", "main_loop")
 	u.s = path_s
 	units.append(u)
+	spatial_grid.insert_unit(u, get_point_on_path(u.s, u.path_index))
 	if u.is_rat:
 		_note_presentation("rat_enter", {"id": u.id, "rat": u.unit_type, "s": u.s, "path_index": u.path_index})
 	return u
@@ -934,7 +943,7 @@ func tick() -> void:
 		boss_phase_callout_timer = maxf(0.0, boss_phase_callout_timer - dt)
 		if boss_phase_callout_timer <= 0.0:
 			boss_phase_callout = ""
-	_tick_tactical_enemies(dt)
+	# Tactical enemies ticked after spatial grid rebuild
 			
 	# Tick Miso B5 global shadow reveal
 	for t in towers:
@@ -962,6 +971,10 @@ func tick() -> void:
 	# Tick ground hazard zones
 	_tick_ground_zones(dt)
 		
+	# Rebuild spatial grid & cached unit positions once per tick
+	_rebuild_spatial_grid()
+	_tick_tactical_enemies(dt)
+
 	# Tick hero
 	if hero != null:
 		hero.tick(dt)
@@ -979,14 +992,16 @@ func tick() -> void:
 	for u in units:
 		if not u.is_alive:
 			continue
-		var tick_result := u.tick_status(dt)
-		for packet in tick_result.get("damage_packets", []):
-			if not u.is_alive:
-				break
-			var source_tower := _get_tower_by_id(int(packet.get("source_tower_id", -1)))
-			var packet_type := int(packet.get("damage_type", SimConstants.DamageType.TRUE))
-			var hit_res := u.hit(int(packet.get("amount", 0)), packet_type)
-			_process_hit_result(source_tower, u, hit_res, packet_type)
+		if u.revealed_timer > 0.0 or u.status.has_active_status():
+			var tick_result := u.tick_status(dt)
+			var packets: Array = tick_result.get("damage_packets", [])
+			for packet in packets:
+				if not u.is_alive:
+					break
+				var source_tower := _get_tower_by_id(int(packet.get("source_tower_id", -1)))
+				var packet_type := int(packet.get("damage_type", SimConstants.DamageType.TRUE))
+				var hit_res := u.hit(int(packet.get("amount", 0)), packet_type)
+				_process_hit_result(source_tower, u, hit_res, packet_type)
 		if not u.is_alive:
 			continue
 		if u.phase_transition_timer > 0.0:
@@ -1176,7 +1191,7 @@ func _tick_hero_combat(dt: float) -> void:
 				_process_hit_result(null, target, hit_res, hero.damage_type)
 			elif hero.id == "baron":
 				proj_id_counter += 1
-				var p = SimProjectile.new()
+				var p = _acquire_projectile()
 				p.setup_lob(
 					proj_id_counter,
 					-1,
@@ -1205,7 +1220,7 @@ func _tick_hero_combat(dt: float) -> void:
 				if hero.spool_barrage_timer > 0.0:
 					for _i in range(5):
 						proj_id_counter += 1
-						var p = SimProjectile.new()
+						var p = _acquire_projectile()
 						p.setup_linear(
 							proj_id_counter,
 							-1,
@@ -1306,7 +1321,7 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 	elif tower.cat_id == "biscuit":
 		# Lobbed explosion
 		proj_id_counter += 1
-		var p = SimProjectile.new()
+		var p = _acquire_projectile()
 		p.setup_lob(
 			proj_id_counter,
 			tower.instance_id,
@@ -1328,7 +1343,7 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 	else:
 		# Standard projectile
 		proj_id_counter += 1
-		var p = SimProjectile.new()
+		var p = _acquire_projectile()
 		p.setup_linear(
 			proj_id_counter,
 			tower.instance_id,
@@ -1357,7 +1372,7 @@ func _fire_bub_attack(tower: SimTower, target_pos: Vector2) -> void:
 		"puddle_duration": _cat_tier_value(tower, "puddle_duration")
 	}
 	proj_id_counter += 1
-	var projectile := SimProjectile.new()
+	var projectile := _acquire_projectile()
 	projectile.setup_lob(
 		proj_id_counter,
 		tower.instance_id,
@@ -1391,7 +1406,7 @@ func _fire_marlow_attack(tower: SimTower, target: SimUnit, target_pos: Vector2) 
 		return
 	for _shot in range(shots):
 		proj_id_counter += 1
-		var projectile := SimProjectile.new()
+		var projectile := _acquire_projectile()
 		projectile.setup_linear(proj_id_counter, tower.instance_id, tower.position, target_pos, tower.damage, tower.damage_type, tower.pierce, tower.get_effective_projectile_speed(), _marlow_tier_value(tower, "dive") > 0.0)
 		projectiles.append(projectile)
 
@@ -1429,11 +1444,13 @@ func _tick_projectiles(dt: float) -> void:
 			_note_presentation("acid_splash" if is_acid_flask else "explosion", {"x": p.target_position.x, "y": p.target_position.y, "radius": p.radius, "cat": "bub" if is_acid_flask else "biscuit"})
 			var hits = 0
 			var src_tower = _get_tower_by_id(p.source_cat_id)
-			for u in units:
+			var rad_sq := p.radius * p.radius
+			var exp_candidates := spatial_grid.query_radius(p.target_position, p.radius)
+			for u in exp_candidates:
 				if not u.is_alive or p.already_hit_unit_ids.has(u.id):
 					continue
-				var upos = get_point_on_path(u.s, u.path_index)
-				if upos.distance_to(p.target_position) <= p.radius:
+				var upos := _get_unit_pos_cached(u)
+				if upos.distance_squared_to(p.target_position) <= rad_sq:
 					p.already_hit_unit_ids[u.id] = true
 					var eff_dmg := apply_shield_reduction(u, p.damage)
 					var hit_res = u.hit(eff_dmg, p.damage_type)
@@ -1465,12 +1482,13 @@ func _tick_projectiles(dt: float) -> void:
 						break
 			if not p.is_active:
 				continue
-			# Collision check with units
-			for u in units:
+			# Collision check with units via spatial grid
+			var hit_candidates := spatial_grid.query_radius(p.position, 22.0)
+			for u in hit_candidates:
 				if not u.is_alive or p.already_hit_unit_ids.has(u.id):
 					continue
-				var upos = get_point_on_path(u.s, u.path_index)
-				if upos.distance_to(p.position) <= 20.0:
+				var upos := _get_unit_pos_cached(u)
+				if upos.distance_squared_to(p.position) <= 400.0:
 					p.already_hit_unit_ids[u.id] = true
 					var hit_res = u.hit(p.damage, p.damage_type)
 					var src_tower = _get_tower_by_id(p.source_cat_id)
@@ -1481,6 +1499,8 @@ func _tick_projectiles(dt: float) -> void:
 						break
 		if p.is_active:
 			active_projs.append(p)
+		else:
+			_release_projectile(p)
 	projectiles = active_projs
 
 func _process_hit_result(src_tower: SimTower, unit: SimUnit, hit_res: Dictionary, event_damage_type: int = -1) -> void:
@@ -1603,9 +1623,51 @@ func _spawn_hit_children(path_s: float, children_configs: Array, path_idx: int =
 		var child := spawn_unit(child_cfg, path_s)
 		_note_presentation("child", {"id": child.id, "coat": child.unit_type, "s": path_s, "path_index": path_idx})
 
+func _acquire_projectile() -> SimProjectile:
+	if not _projectile_pool.is_empty():
+		var p: SimProjectile = _projectile_pool.pop_back()
+		p.reset()
+		projectile_pool_reuses += 1
+		return p
+	return SimProjectile.new()
+
+func _release_projectile(p: SimProjectile) -> void:
+	if p == null:
+		return
+	p.reset()
+	if _projectile_pool.size() < MAX_PROJECTILE_POOL:
+		_projectile_pool.append(p)
+
+func _rebuild_spatial_grid() -> void:
+	spatial_grid.clear()
+	_tactical_units.clear()
+	_shield_units.clear()
+	for u in units:
+		if u.is_alive:
+			u.banner_speed_bonus = 0.0
+			spatial_grid.insert_unit(u, get_point_on_path(u.s, u.path_index))
+			if not u.special_role.is_empty():
+				if u.special_role == "healer" or u.special_role == "banner":
+					_tactical_units.append(u)
+				elif u.special_role == "shield":
+					_shield_units.append(u)
+	_tower_by_id.clear()
+	for t in towers:
+		_tower_by_id[t.instance_id] = t
+
+func _get_unit_pos_cached(u: SimUnit) -> Vector2:
+	if spatial_grid.has_pos(u.id):
+		return spatial_grid.get_pos(u.id)
+	var pos := get_point_on_path(u.s, u.path_index)
+	spatial_grid.insert_unit(u, pos)
+	return pos
+
 func _get_tower_by_id(tid: int) -> SimTower:
+	if _tower_by_id.has(tid):
+		return _tower_by_id[tid]
 	for t in towers:
 		if t.instance_id == tid:
+			_tower_by_id[tid] = t
 			return t
 	return null
 
@@ -1619,15 +1681,18 @@ func _find_target(
 ) -> SimUnit:
 	var best_unit: SimUnit = null
 	var best_score: float = -999999.0
+	var effective_night_eye := has_night_eye or (lantern_reveal_time > 0.0)
+	var range_sq := range_r * range_r
+	var candidates: Array = units if full_track else spatial_grid.query_radius(origin, range_r)
 	
-	for u in units:
+	for u in candidates:
 		if not u.is_alive:
 			continue
-		var effective_night_eye = has_night_eye or (lantern_reveal_time > 0.0)
 		if not u.can_be_targeted(effective_night_eye):
 			continue
-		var upos = get_point_on_path(u.s, u.path_index)
-		if not full_track and upos.distance_to(origin) > range_r:
+		var upos := _get_unit_pos_cached(u)
+		var dist_sq := upos.distance_squared_to(origin)
+		if not full_track and dist_sq > range_sq:
 			continue
 		if not ignores_sight and not sight_blockers.is_empty():
 			if not has_line_of_sight(origin, upos):
@@ -1642,7 +1707,7 @@ func _find_target(
 			SimConstants.TargetPriority.STRONG:
 				score = float(u.calculate_current_rbe()) * 10000.0 + u.s
 			SimConstants.TargetPriority.CLOSE:
-				score = -upos.distance_to(origin)
+				score = -dist_sq
 			SimConstants.TargetPriority.RATS_FIRST:
 				score = (100000.0 if u.is_rat else 0.0) + u.s
 			_:
@@ -1880,7 +1945,7 @@ func trigger_hero_ability(slot: int) -> bool:
 				var angle = (float(i) / 10.0) * TAU
 				var dir = Vector2(cos(angle), sin(angle))
 				proj_id_counter += 1
-				var p = SimProjectile.new()
+				var p = _acquire_projectile()
 				p.setup_linear(
 					proj_id_counter,
 					-1,
@@ -1940,7 +2005,7 @@ func trigger_hero_ability(slot: int) -> bool:
 				var bomb_s = maxf(0.0, base_s + offset)
 				var bomb_pos = get_point_on_path(bomb_s)
 				proj_id_counter += 1
-				var p = SimProjectile.new()
+				var p = _acquire_projectile()
 				p.setup_lob(
 					proj_id_counter,
 					-1,
@@ -2069,21 +2134,21 @@ func get_board_cat_ids() -> Array[String]:
 	return ids
 
 func _tick_tactical_enemies(dt: float) -> void:
-	for u in units:
-		u.banner_speed_bonus = 0.0
-	for u in units:
+	if _tactical_units.is_empty():
+		return
+	for u in _tactical_units:
 		if not u.is_alive:
 			continue
 		if u.special_role == "healer":
 			u.heal_cooldown -= dt
 			if u.heal_cooldown <= 0.0:
 				u.heal_cooldown = 2.5
-				var h_pos := get_point_on_path(u.s, u.path_index)
+				var h_pos := _get_unit_pos_cached(u)
 				var healed_any := false
-				for ally in units:
+				for ally in spatial_grid.query_radius(h_pos, 75.0):
 					if not ally.is_alive or ally == u:
 						continue
-					if get_point_on_path(ally.s, ally.path_index).distance_to(h_pos) <= 75.0:
+					if _get_unit_pos_cached(ally).distance_squared_to(h_pos) <= 5625.0:
 						if ally.is_rat:
 							if ally.body_hp < ally.max_body_hp:
 								ally.body_hp = mini(ally.max_body_hp, ally.body_hp + 15)
@@ -2096,17 +2161,20 @@ func _tick_tactical_enemies(dt: float) -> void:
 				if healed_any:
 					_note_presentation("heal_ring", {"id": u.id, "s": u.s, "radius": 75.0})
 		elif u.special_role == "banner":
-			var b_pos := get_point_on_path(u.s, u.path_index)
-			for ally in units:
+			var b_pos := _get_unit_pos_cached(u)
+			for ally in spatial_grid.query_radius(b_pos, 80.0):
 				if not ally.is_alive or ally.is_rat:
 					continue
-				if get_point_on_path(ally.s, ally.path_index).distance_to(b_pos) <= 80.0:
+				if _get_unit_pos_cached(ally).distance_squared_to(b_pos) <= 6400.0:
 					ally.banner_speed_bonus = maxf(ally.banner_speed_bonus, 0.20)
 
 func apply_shield_reduction(target: SimUnit, raw_damage: int) -> int:
 	if target == null or raw_damage <= 0 or target.is_rat or target.special_role == "shield":
 		return raw_damage
-	for other in units:
+	var shield_src: Array = _shield_units if not _shield_units.is_empty() else units
+	if _shield_units.is_empty() and tick_counter > 0:
+		return raw_damage
+	for other in shield_src:
 		if not other.is_alive or other.special_role != "shield":
 			continue
 		if other.path_index == target.path_index and other.s > target.s and (other.s - target.s) <= 55.0:

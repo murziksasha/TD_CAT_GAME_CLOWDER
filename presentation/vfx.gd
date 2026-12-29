@@ -2,8 +2,16 @@ class_name CombatVfx
 extends RefCounted
 
 const MAX_EFFECTS := 128
+const MAX_DEBRIS := 96
+const MAX_FLOATING_TEXTS := 24
+const FLOAT_MERGE_RADIUS_SQ := 1296.0 # 36px
 var effects: Array[Dictionary] = []
 var debris: Array[Dictionary] = []
+var floating_texts: Array[Dictionary] = []
+var _effect_pool: Array[Dictionary] = []
+var _debris_pool: Array[Dictionary] = []
+var _floating_text_pool: Array[Dictionary] = []
+var pool_reuses: int = 0
 var reduced: bool = false
 var shake_mode: int = 1 # 0 off, 1 low, 2 full
 var leak_flash: float = 0.0
@@ -33,16 +41,24 @@ func note(event: Dictionary) -> void:
 
 	var pos := Vector2(float(event.get("x", 0.0)), float(event.get("y", 0.0)))
 
-	if kind == "kibble" and not reduced:
-		_spawn_kibble_flight(pos, int(event.get("amount", 1)))
+	if kind == "kibble":
+		_spawn_floating_text(pos, "kibble", int(event.get("amount", 1)), "", Color("f5ce58"))
+		if not reduced:
+			_spawn_kibble_flight(pos, int(event.get("amount", 1)))
+		return
+	if kind == "status":
+		_spawn_floating_text(pos, "status", 0, str(event.get("status", "")).capitalize(), Color("b9edff"))
+		return
 	if kind == "pop":
 		var coat := str(event.get("coat", "")).to_lower()
 		var unit_type := str(event.get("unit_type", "")).to_lower()
 		var is_rat := bool(event.get("is_rat", false)) or unit_type in ["burrow", "bristle", "monarch", "dusk", "matriarch"]
 		_spawn_pop_debris(pos, coat, unit_type, is_rat)
 
-	if kind in ["pop", "blocked", "hit", "kibble", "status", "ability", "upgrade", "child", "explosion", "acid_splash", "acid_pool", "brew", "frost_pulse", "slash", "hero_telegraph"]:
-		var effect := event.duplicate(true)
+	if kind in ["pop", "blocked", "hit", "ability", "upgrade", "child", "explosion", "acid_splash", "acid_pool", "brew", "frost_pulse", "slash", "hero_telegraph"]:
+		var effect: Dictionary = _acquire_dict(_effect_pool)
+		for k in event.keys():
+			effect[k] = event[k]
 		effect["age"] = 0.0
 		var life := 0.45
 		match kind:
@@ -70,7 +86,53 @@ func _add_shake(amount: float) -> void:
 	var mult := 0.45 if shake_mode == 1 else 1.0
 	shake_trauma = minf(1.0, shake_trauma + amount * mult)
 
+func _acquire_dict(pool: Array[Dictionary]) -> Dictionary:
+	if not pool.is_empty():
+		var d: Dictionary = pool.pop_back()
+		d.clear()
+		pool_reuses += 1
+		return d
+	return {}
+
+func _release_dict(pool: Array[Dictionary], d: Dictionary, cap: int) -> void:
+	if pool.size() < cap:
+		d.clear()
+		pool.append(d)
+
+func _spawn_floating_text(pos: Vector2, kind: String, amount: int, label: String, col: Color) -> void:
+	# Merge nearby same-kind numeric floaters (e.g., kibble pops during big waves)
+	if kind == "kibble" and amount > 0:
+		for ft in floating_texts:
+			if str(ft.get("kind", "")) == "kibble" and float(ft.get("age", 9.0)) < 0.25:
+				var fpos: Vector2 = ft.get("pos", Vector2.ZERO)
+				if fpos.distance_squared_to(pos) <= FLOAT_MERGE_RADIUS_SQ:
+					ft["amount"] = int(ft.get("amount", 0)) + amount
+					ft["text"] = "+%d" % int(ft["amount"])
+					ft["age"] = minf(float(ft["age"]), 0.08)
+					return
+	if floating_texts.size() >= MAX_FLOATING_TEXTS:
+		if kind == "kibble":
+			# Merge into newest kibble floater when capped
+			for i in range(floating_texts.size() - 1, -1, -1):
+				if str(floating_texts[i].get("kind", "")) == "kibble":
+					floating_texts[i]["amount"] = int(floating_texts[i].get("amount", 0)) + amount
+					floating_texts[i]["text"] = "+%d" % int(floating_texts[i]["amount"])
+					return
+		var dropped: Dictionary = floating_texts.pop_front()
+		_release_dict(_floating_text_pool, dropped, 48)
+	var entry := _acquire_dict(_floating_text_pool)
+	entry["kind"] = kind
+	entry["pos"] = pos
+	entry["amount"] = amount
+	entry["text"] = ("+%d" % amount) if kind == "kibble" else label
+	entry["color"] = col
+	entry["age"] = 0.0
+	entry["life"] = 0.30 if reduced else 0.44
+	floating_texts.append(entry)
+
 func _spawn_pop_debris(pos: Vector2, coat: String, unit_type: String, is_rat: bool) -> void:
+	if debris.size() >= MAX_DEBRIS:
+		return
 	# Rats equipment flying off
 	if is_rat or unit_type in ["burrow", "bristle", "monarch", "dusk", "matriarch"]:
 		match unit_type:
@@ -247,7 +309,18 @@ func advance(delta: float) -> void:
 		effect.age += delta
 		if effect.age < effect.life:
 			live_fx.append(effect)
+		else:
+			_release_dict(_effect_pool, effect, MAX_EFFECTS)
 	effects = live_fx
+
+	var live_ft: Array[Dictionary] = []
+	for ft in floating_texts:
+		ft["age"] = float(ft["age"]) + delta
+		if float(ft["age"]) < float(ft["life"]):
+			live_ft.append(ft)
+		else:
+			_release_dict(_floating_text_pool, ft, 48)
+	floating_texts = live_ft
 
 	var live_deb: Array[Dictionary] = []
 	for deb in debris:
@@ -257,9 +330,14 @@ func advance(delta: float) -> void:
 		deb.life -= delta
 		if deb.life > 0.0:
 			live_deb.append(deb)
+		else:
+			_release_dict(_debris_pool, deb, MAX_DEBRIS)
 	debris = live_deb
 
 func draw(canvas: CanvasItem) -> void:
+	for ft in floating_texts:
+		var ft_t := float(ft["age"]) / maxf(0.01, float(ft["life"]))
+		_draw_floater(canvas, ft["pos"], str(ft["text"]), ft["color"], ft_t)
 	for effect in effects:
 		var pos := Vector2(float(effect.get("x", 0.0)), float(effect.get("y", 0.0)))
 		var t := float(effect.age) / maxf(0.01, float(effect.life))

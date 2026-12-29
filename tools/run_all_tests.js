@@ -26,6 +26,7 @@ steps.push(
   { name: "Phase 4: New Maps, Enemies, Honey & Seasonal Sets (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_phase4_content.gd"] },
   { name: "Engagement: Achievements, Weekly Challenge & Tutorial (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_engagement.gd"] },
   { name: "Asset Loading & Sprite Sheet Check (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_assets.gd"] },
+  { name: "Performance Gate: Spatial Grid, Pooling & VFX Merge (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_perf_gate.gd"] },
   { name: "Godot Headless Parse & Boot Check", cmd: godotBin, args: ["--headless", "--path", ".", "--quit"] }
 );
 
