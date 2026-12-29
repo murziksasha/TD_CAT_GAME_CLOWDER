@@ -168,6 +168,54 @@
       "category": "base",
       "price": 18,
       "desc": "Radiant animated golden lotus petals beneath your cat."
+    },
+    {
+      "id": "hat_winter_beanie",
+      "name": "Winter Solstice: Frost Beanie",
+      "category": "hat",
+      "seasonal_set": "winter_solstice",
+      "price": 10,
+      "desc": "Knit crimson solstice beanie with a snow-white pom-pom."
+    },
+    {
+      "id": "trail_frost_comet",
+      "name": "Winter Solstice: Frost Comet Trail",
+      "category": "trail",
+      "seasonal_set": "winter_solstice",
+      "price": 15,
+      "desc": "Projectiles leave crystalline icy comet ribbons."
+    },
+    {
+      "id": "hat_lantern_cap",
+      "name": "Lantern Festival: Festival Cap",
+      "category": "hat",
+      "seasonal_set": "lantern_festival",
+      "price": 10,
+      "desc": "Vermilion silk cap trimmed with festive gold embroidery."
+    },
+    {
+      "id": "trail_lantern_sparks",
+      "name": "Lantern Festival: Warm Sparks Trail",
+      "category": "trail",
+      "seasonal_set": "lantern_festival",
+      "price": 15,
+      "desc": "Projectiles trail glowing golden lantern embers."
+    },
+    {
+      "id": "hat_floral_diadem",
+      "name": "Royal Bloom: Floral Diadem",
+      "category": "hat",
+      "seasonal_set": "royal_bloom",
+      "price": 12,
+      "desc": "Woven blossom crown of rose, gold, and lavender petals."
+    },
+    {
+      "id": "flair_solar_purr",
+      "name": "Royal Bloom: Solar Purr Flair",
+      "category": "flair",
+      "seasonal_set": "royal_bloom",
+      "price": 12,
+      "desc": "Radiant sunbeam burst and victory purr flourish."
     }
   ]
 }

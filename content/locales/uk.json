@@ -137,6 +137,16 @@
     "synergy_steam_scald": "Паровий Опік!",
     "boss_phase": "Фаза Боса",
     "miniboss_ironback": "Капітан Залізноспин",
-    "duo_feat": "Парний Подвиг"
+    "duo_feat": "Парний Подвиг",
+    "cat_honey": "Медок (Ткаля Пряжі)",
+    "enemy_healer": "Миша-Цілитель",
+    "enemy_banner": "Миша-Прапороносець",
+    "enemy_shield": "Миша-Щитоносець",
+    "seasonal_winter": "Набір Зимового Сонцестояння",
+    "seasonal_lantern": "Набір Фестивалю Ліхтарів",
+    "seasonal_bloom": "Набір Королівського Цвітіння",
+    "map_winter_rooftops": "Зимові Дахи",
+    "map_harbor_docks_tide": "Причали Гавані (Приплив)",
+    "map_sewer_sluiceways": "Шлюзи Каналізації"
   }
 }

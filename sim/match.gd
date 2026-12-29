@@ -928,12 +928,13 @@ func tick() -> void:
 		lantern_reveal_time = maxf(0.0, lantern_reveal_time - dt)
 	if catnip_frenzy_time > 0.0:
 		catnip_frenzy_time = maxf(0.0, catnip_frenzy_time - dt)
+		if catnip_frenzy_time <= 0.0:
+			_update_aura_buffs()
 	if boss_phase_callout_timer > 0.0:
 		boss_phase_callout_timer = maxf(0.0, boss_phase_callout_timer - dt)
 		if boss_phase_callout_timer <= 0.0:
 			boss_phase_callout = ""
-		if catnip_frenzy_time <= 0.0:
-			_update_aura_buffs()
+	_tick_tactical_enemies(dt)
 			
 	# Tick Miso B5 global shadow reveal
 	for t in towers:
@@ -988,7 +989,12 @@ func tick() -> void:
 			_process_hit_result(source_tower, u, hit_res, packet_type)
 		if not u.is_alive:
 			continue
-		u.tick_movement(dt)
+		if u.phase_transition_timer > 0.0:
+			u.phase_transition_timer = maxf(0.0, u.phase_transition_timer - dt)
+			u.tick_movement(dt * 0.55)
+		else:
+			var speed_mult := (1.0 + float(u.boss_phase) * 0.12) * (1.0 + u.banner_speed_bonus)
+			u.tick_movement(dt * speed_mult)
 		var p_len = get_path_length(u.path_index)
 		if u.s >= p_len:
 			# Unit leaks!
@@ -1223,6 +1229,38 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 	var target_pos = get_point_on_path(target.s, target.path_index)
 	_note_presentation("fire", {"id": tower.instance_id, "cat": tower.cat_id, "x": tower.position.x, "y": tower.position.y, "target_x": target_pos.x, "target_y": target_pos.y, "target_s": target.s, "damage_type": tower.damage_type})
 	
+	if tower.cat_id == "honey":
+		var slow_factor := 0.35 + float(tower.tiers.get("path_a", 0)) * 0.05
+		var slow_dur := 2.5 + float(tower.tiers.get("path_a", 0)) * 0.5
+		var zone_rad := 48.0 + float(tower.tiers.get("path_a", 0)) * 10.0
+		var zone_dur := 3.5 + float(tower.tiers.get("path_a", 0)) * 0.6
+		var mark_b := int(tower.tiers.get("path_b", 0))
+		var h_dmg := tower.get_effective_damage()
+		var hit_cnt := 0
+		for u in units:
+			if not u.is_alive:
+				continue
+			if get_point_on_path(u.s, u.path_index).distance_to(target_pos) <= zone_rad:
+				u.status.apply_slow(slow_factor, slow_dur)
+				if mark_b > 0:
+					u.status.apply_mark(mark_b, 3.0)
+				var eff_h := apply_shield_reduction(u, h_dmg)
+				var hres := u.hit(eff_h, tower.damage_type)
+				_process_hit_result(tower, u, hres)
+				hit_cnt += 1
+				if hit_cnt >= tower.get_effective_pierce():
+					break
+		ground_zones.append({
+			"kind": "honey",
+			"type": "honey",
+			"position": target_pos,
+			"radius": zone_rad,
+			"slow_factor": slow_factor,
+			"dps": float(tower.tiers.get("path_c", 0)) * 1.5,
+			"time_left": zone_dur,
+			"source_id": tower.instance_id
+		})
+		return
 	if tower.cat_id == "pudding":
 		# Frostpaw area pulse
 		_note_presentation("frost_pulse", {"id": tower.instance_id, "x": tower.position.x, "y": tower.position.y, "radius": tower.range_radius})
@@ -1397,7 +1435,8 @@ func _tick_projectiles(dt: float) -> void:
 				var upos = get_point_on_path(u.s, u.path_index)
 				if upos.distance_to(p.target_position) <= p.radius:
 					p.already_hit_unit_ids[u.id] = true
-					var hit_res = u.hit(p.damage, p.damage_type)
+					var eff_dmg := apply_shield_reduction(u, p.damage)
+					var hit_res = u.hit(eff_dmg, p.damage_type)
 					if is_acid_flask and u.is_alive:
 						u.status.apply_corrosion(float(p.payload.get("corrosion_dps", 0.0)), float(p.payload.get("corrosion_duration", 0.0)), p.source_cat_id)
 					_process_hit_result(src_tower, u, hit_res)
@@ -2028,3 +2067,48 @@ func get_board_cat_ids() -> Array[String]:
 		if not ids.has(t.cat_id):
 			ids.append(t.cat_id)
 	return ids
+
+func _tick_tactical_enemies(dt: float) -> void:
+	for u in units:
+		u.banner_speed_bonus = 0.0
+	for u in units:
+		if not u.is_alive:
+			continue
+		if u.special_role == "healer":
+			u.heal_cooldown -= dt
+			if u.heal_cooldown <= 0.0:
+				u.heal_cooldown = 2.5
+				var h_pos := get_point_on_path(u.s, u.path_index)
+				var healed_any := false
+				for ally in units:
+					if not ally.is_alive or ally == u:
+						continue
+					if get_point_on_path(ally.s, ally.path_index).distance_to(h_pos) <= 75.0:
+						if ally.is_rat:
+							if ally.body_hp < ally.max_body_hp:
+								ally.body_hp = mini(ally.max_body_hp, ally.body_hp + 15)
+								ally.layer_hp = ally.body_hp
+								healed_any = true
+						else:
+							if ally.layer_hp < ally.max_layer_hp:
+								ally.layer_hp = mini(ally.max_layer_hp, ally.layer_hp + 4)
+								healed_any = true
+				if healed_any:
+					_note_presentation("heal_ring", {"id": u.id, "s": u.s, "radius": 75.0})
+		elif u.special_role == "banner":
+			var b_pos := get_point_on_path(u.s, u.path_index)
+			for ally in units:
+				if not ally.is_alive or ally.is_rat:
+					continue
+				if get_point_on_path(ally.s, ally.path_index).distance_to(b_pos) <= 80.0:
+					ally.banner_speed_bonus = maxf(ally.banner_speed_bonus, 0.25)
+
+func apply_shield_reduction(target: SimUnit, raw_damage: int) -> int:
+	if target == null or raw_damage <= 0 or target.is_rat or target.special_role == "shield":
+		return raw_damage
+	for other in units:
+		if not other.is_alive or other.special_role != "shield":
+			continue
+		if other.path_index == target.path_index and other.s > target.s and (other.s - target.s) <= 55.0:
+			return maxi(1, int(round(float(raw_damage) * 0.60)))
+	return raw_damage

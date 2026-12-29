@@ -1,0 +1,126 @@
+{
+  "id": "sewer_sluiceways",
+  "name": "Sewer Sluiceways",
+  "map_revision": 2,
+  "ward": "sewer",
+  "band": "A",
+  "difficulty": "advanced",
+  "shape": "alternating_merge",
+  "path_width": 40,
+  "path_length": 1000,
+  "family": "expansion",
+  "lesson": "Alternating sluice gates shift waves between upper and lower drains before merging into one outflow.",
+  "hint": "Anchor your defense at the central sluice junction so every cat covers both alternating lanes.",
+  "star_objective": {
+    "type": "no_tricks",
+    "desc": "Win without using Tricks"
+  },
+  "path_schedule": "alternate",
+  "paths": [
+    {
+      "id": "sluice_north",
+      "points": [
+        {
+          "x": 40,
+          "y": 150
+        },
+        {
+          "x": 440,
+          "y": 150
+        },
+        {
+          "x": 440,
+          "y": 350
+        },
+        {
+          "x": 840,
+          "y": 350
+        }
+      ]
+    },
+    {
+      "id": "sluice_south",
+      "points": [
+        {
+          "x": 40,
+          "y": 550
+        },
+        {
+          "x": 440,
+          "y": 550
+        },
+        {
+          "x": 440,
+          "y": 350
+        },
+        {
+          "x": 840,
+          "y": 350
+        }
+      ]
+    }
+  ],
+  "placement_zones": {
+    "land": [
+      {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
+      }
+    ],
+    "water": [
+      {
+        "x": 240,
+        "y": 350,
+        "radius": 52
+      }
+    ],
+    "perches": [
+      {
+        "x": 560,
+        "y": 240,
+        "radius": 30
+      }
+    ]
+  },
+  "sight_blockers": [],
+  "obstacles": [
+    {
+      "id": "sewer_sluiceways_small",
+      "base": {
+        "x": 1050,
+        "y": 540,
+        "width": 52,
+        "height": 40
+      },
+      "style": "crates",
+      "cost": 50
+    },
+    {
+      "id": "sewer_sluiceways_medium",
+      "base": {
+        "x": 920,
+        "y": 80,
+        "width": 68,
+        "height": 52
+      },
+      "style": "baskets",
+      "cost": 100
+    },
+    {
+      "id": "sewer_sluiceways_large",
+      "base": {
+        "x": 920,
+        "y": 600,
+        "width": 86,
+        "height": 64
+      },
+      "style": "debris",
+      "cost": 150
+    }
+  ],
+  "verbs": {
+    "ambient": "lanterns"
+  }
+}

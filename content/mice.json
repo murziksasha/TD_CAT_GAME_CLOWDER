@@ -1,9 +1,9 @@
 {
-  "base_speed_unit": 40.0,
+  "base_speed_unit": 40,
   "coats": {
     "rust": {
       "name": "Rust",
-      "speed_multiplier": 1.00,
+      "speed_multiplier": 1,
       "layer_hp": 1,
       "children": [],
       "rbe": 1,
@@ -12,102 +12,175 @@
     },
     "slate": {
       "name": "Slate",
-      "speed_multiplier": 1.40,
+      "speed_multiplier": 1.4,
       "layer_hp": 1,
-      "children": [{"coat": "rust", "count": 1}],
+      "children": [
+        {
+          "coat": "rust",
+          "count": 1
+        }
+      ],
       "rbe": 2,
       "immunities": [],
       "shape": "notched ear"
     },
     "moss": {
       "name": "Moss",
-      "speed_multiplier": 1.80,
+      "speed_multiplier": 1.8,
       "layer_hp": 1,
-      "children": [{"coat": "slate", "count": 1}],
+      "children": [
+        {
+          "coat": "slate",
+          "count": 1
+        }
+      ],
       "rbe": 3,
       "immunities": [],
       "shape": "leaf tail"
     },
     "grain": {
       "name": "Grain",
-      "speed_multiplier": 3.20,
+      "speed_multiplier": 3.2,
       "layer_hp": 1,
-      "children": [{"coat": "moss", "count": 1}],
+      "children": [
+        {
+          "coat": "moss",
+          "count": 1
+        }
+      ],
       "rbe": 4,
       "immunities": [],
       "shape": "stripe tail"
     },
     "sugar": {
       "name": "Sugar",
-      "speed_multiplier": 3.50,
+      "speed_multiplier": 3.5,
       "layer_hp": 1,
-      "children": [{"coat": "grain", "count": 1}],
+      "children": [
+        {
+          "coat": "grain",
+          "count": 1
+        }
+      ],
       "rbe": 5,
       "immunities": [],
       "shape": "heart tail tip"
     },
     "soot": {
       "name": "Soot",
-      "speed_multiplier": 1.80,
+      "speed_multiplier": 1.8,
       "layer_hp": 1,
-      "children": [{"coat": "sugar", "count": 2}],
+      "children": [
+        {
+          "coat": "sugar",
+          "count": 2
+        }
+      ],
       "rbe": 11,
-      "immunities": ["Blast"],
+      "immunities": [
+        "Blast"
+      ],
       "shape": "square body"
     },
     "frost": {
       "name": "Frost",
-      "speed_multiplier": 1.80,
+      "speed_multiplier": 1.8,
       "layer_hp": 1,
-      "children": [{"coat": "sugar", "count": 2}],
+      "children": [
+        {
+          "coat": "sugar",
+          "count": 2
+        }
+      ],
       "rbe": 11,
-      "immunities": ["Freeze", "Chill"],
+      "immunities": [
+        "Freeze",
+        "Chill"
+      ],
       "shape": "white ruff"
     },
     "ink": {
       "name": "Ink",
-      "speed_multiplier": 1.80,
+      "speed_multiplier": 1.8,
       "layer_hp": 1,
-      "children": [{"coat": "sugar", "count": 2}],
+      "children": [
+        {
+          "coat": "sugar",
+          "count": 2
+        }
+      ],
       "rbe": 11,
-      "immunities": ["Magic"],
+      "immunities": [
+        "Magic"
+      ],
       "shape": "dripping tail"
     },
     "iron": {
       "name": "Iron",
-      "speed_multiplier": 1.00,
+      "speed_multiplier": 1,
       "layer_hp": 1,
-      "children": [{"coat": "soot", "count": 2}],
+      "children": [
+        {
+          "coat": "soot",
+          "count": 2
+        }
+      ],
       "rbe": 23,
-      "immunities": ["Claw"],
+      "immunities": [
+        "Claw"
+      ],
       "shape": "bucket helmet"
     },
     "marble": {
       "name": "Marble",
-      "speed_multiplier": 1.80,
+      "speed_multiplier": 1.8,
       "layer_hp": 1,
       "children": [
-        {"coat": "soot", "count": 1, "is_primary": true},
-        {"coat": "frost", "count": 1, "is_primary": false}
+        {
+          "coat": "soot",
+          "count": 1,
+          "is_primary": true
+        },
+        {
+          "coat": "frost",
+          "count": 1,
+          "is_primary": false
+        }
       ],
       "rbe": 23,
-      "immunities": ["Blast", "Freeze", "Chill"],
+      "immunities": [
+        "Blast",
+        "Freeze",
+        "Chill"
+      ],
       "shape": "split face"
     },
     "prism": {
       "name": "Prism",
-      "speed_multiplier": 2.20,
+      "speed_multiplier": 2.2,
       "layer_hp": 1,
-      "children": [{"coat": "marble", "count": 2, "is_primary": true}],
+      "children": [
+        {
+          "coat": "marble",
+          "count": 2,
+          "is_primary": true
+        }
+      ],
       "rbe": 47,
       "immunities": [],
       "shape": "scarf"
     },
     "porcelain": {
       "name": "Porcelain",
-      "speed_multiplier": 2.50,
+      "speed_multiplier": 2.5,
       "layer_hp": 10,
-      "children": [{"coat": "prism", "count": 2, "is_primary": true}],
+      "children": [
+        {
+          "coat": "prism",
+          "count": 2,
+          "is_primary": true
+        }
+      ],
       "rbe": 104,
       "immunities": [],
       "shape": "cracked jar carried on the back"
@@ -120,6 +193,32 @@
     "rbe": 68,
     "plated_rbe": 128,
     "shell_bounty": 48
+  },
+  "tactical_roles": {
+    "healer": {
+      "name": "Healer Mouse",
+      "interval_sec": 2.5,
+      "radius": 75,
+      "heal_mouse": 4,
+      "heal_rat": 15,
+      "desc": "Periodically restores HP to nearby allies within 75px (never above max HP)."
+    },
+    "banner": {
+      "name": "Banner Mouse",
+      "radius": 80,
+      "speed_bonus": 0.25,
+      "desc": "Projects a +25% speed aura to nearby mice within 80px."
+    },
+    "shield": {
+      "name": "Shield Mouse",
+      "rear_radius": 55,
+      "damage_reduction": 0.4,
+      "desc": "Reduces damage taken by mice within 55px behind it on the path by 40%."
+    },
+    "golden_courier": {
+      "name": "Golden Courier Mouse",
+      "life_loss": 0,
+      "desc": "Moves briskly, causes 0 life loss if it escapes, and bursts into Kibble when popped."
+    }
   }
 }
-

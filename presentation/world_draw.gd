@@ -64,6 +64,7 @@ func draw_world(canvas: CanvasItem, grass: Texture2D, cobble: Texture2D, props: 
 		if packed_pts.size() >= 2:
 			_draw_entrance_exit(canvas, packed_pts[0], packed_pts[packed_pts.size() - 1], props, leak_flash)
 	_draw_map_theme_overlay(canvas)
+	_draw_ambient_world_polish(canvas, sim)
 
 func path_points() -> PackedVector2Array:
 	return PackedVector2Array([Vector2(40, 100), Vector2(640, 100), Vector2(640, 400), Vector2(340, 400)])
@@ -334,3 +335,24 @@ func _draw_map_theme_overlay(canvas: CanvasItem) -> void:
 			var px := fmod(float(i) * 63.0 + anim_time * 24.0, 1280.0)
 			var py := fmod(float(i) * 37.0 + anim_time * 16.0 + sin(anim_time * 1.6 + float(i)) * 10.0, 720.0)
 			canvas.draw_circle(Vector2(px, py), 3.0, Color(accent.r, accent.g, accent.b, 0.68))
+
+func _draw_ambient_world_polish(canvas: CanvasItem, sim: SimMatch) -> void:
+	if vfx_reduced or sim == null:
+		return
+	var water_zones: Array = sim.map_data.get("placement_zones", {}).get("water", [])
+	for wz in water_zones:
+		var wp := Vector2(float(wz.get("x", 0.0)), float(wz.get("y", 0.0)))
+		var wr := float(wz.get("radius", 40.0))
+		var ripple_r := wr * (0.35 + 0.55 * fmod(anim_time * 0.55, 1.0))
+		var ripple_a := 0.35 * (1.0 - fmod(anim_time * 0.55, 1.0))
+		canvas.draw_arc(wp, ripple_r, 0.0, TAU, 24, Color(0.82, 0.95, 1.0, ripple_a), 1.6)
+		var sp := wp + Vector2(cos(anim_time * 1.4) * wr * 0.4, sin(anim_time * 1.9) * wr * 0.3)
+		canvas.draw_circle(sp, 2.2, Color(1.0, 1.0, 1.0, 0.65))
+	var amb := str(sim.map_data.get("verbs", {}).get("ambient", ""))
+	if amb == "lanterns" or sim.map_id in ["canal_night", "night_onion", "the_warren", "lantern_stoop"]:
+		for i in range(10):
+			var fx := fmod(float(i) * 127.0 + sin(anim_time * 0.9 + float(i)) * 22.0, 1220.0) + 30.0
+			var fy := 90.0 + fmod(float(i) * 73.0 + cos(anim_time * 0.8 + float(i)) * 18.0, 540.0)
+			var glow := 0.16 + 0.10 * sin(anim_time * 3.1 + float(i))
+			canvas.draw_circle(Vector2(fx, fy), 14.0, Color(1.0, 0.78, 0.30, glow))
+			canvas.draw_circle(Vector2(fx, fy), 2.2, Color(1.0, 0.95, 0.70, 0.85))

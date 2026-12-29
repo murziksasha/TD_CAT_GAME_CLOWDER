@@ -137,6 +137,16 @@
     "synergy_steam_scald": "Steam Scald!",
     "boss_phase": "Boss Phase",
     "miniboss_ironback": "Ironback Captain",
-    "duo_feat": "Duo Feat"
+    "duo_feat": "Duo Feat",
+    "cat_honey": "Honey (Yarn Weaver)",
+    "enemy_healer": "Healer Mouse",
+    "enemy_banner": "Banner Mouse",
+    "enemy_shield": "Shield Mouse",
+    "seasonal_winter": "Winter Solstice Set",
+    "seasonal_lantern": "Lantern Festival Set",
+    "seasonal_bloom": "Royal Bloom Set",
+    "map_winter_rooftops": "Winter Rooftops",
+    "map_harbor_docks_tide": "Harbor Docks (Tide)",
+    "map_sewer_sluiceways": "Sewer Sluiceways"
   }
 }
