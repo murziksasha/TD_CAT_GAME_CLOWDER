@@ -296,6 +296,7 @@ func _build_ui() -> void:
 	lang_btn.custom_minimum_size = Vector2(160, 36)
 	lang_btn.add_item("English (EN)", 0)
 	lang_btn.add_item("Українська (UK)", 1)
+	lang_btn.add_item("Русский (RU)", 2)
 	lang_btn.item_selected.connect(_on_setting_changed)
 	lang_hbox.add_child(lang_btn)
 
@@ -447,7 +448,7 @@ func _load_current_settings() -> void:
 	sfx_mute_check.button_pressed = bool(s.get("audio_sfx_muted", false))
 
 	var l = str(s.get("language", "en"))
-	lang_btn.selected = 1 if l == "uk" else 0
+	lang_btn.selected = 2 if l == "ru" else (1 if l == "uk" else 0)
 	_loading_ui = false
 
 func _on_setting_changed(_val = null) -> void:
@@ -477,7 +478,7 @@ func _on_setting_changed(_val = null) -> void:
 	s["audio_music_muted"] = music_mute_check.button_pressed
 	s["audio_sfx_muted"] = sfx_mute_check.button_pressed
 
-	s["language"] = "uk" if lang_btn.selected == 1 else "en"
+	s["language"] = "ru" if lang_btn.selected == 2 else ("uk" if lang_btn.selected == 1 else "en")
 
 	save_mgr.data["settings"] = s
 	save_mgr.save_profile()

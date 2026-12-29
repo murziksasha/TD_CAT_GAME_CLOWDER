@@ -352,6 +352,8 @@ def test_tide_lift_100_refund():
 def test_locale_catalogue_parity():
     en = load_json("locales/en.json")
     uk = load_json("locales/uk.json")
+    ru = load_json("locales/ru.json")
+    assert set(en.keys()) == set(ru.keys()), f"ru locale key mismatch: missing={set(en.keys())-set(ru.keys())} extra={set(ru.keys())-set(en.keys())}"
     assert set(en) == set(uk), "English and Ukrainian locale keys must match exactly"
     assert en["ui.language"] == "UA" and uk["ui.language"] == "EN"
     assert uk["map.sunny_gutter"] == "Сонячна ринва"
