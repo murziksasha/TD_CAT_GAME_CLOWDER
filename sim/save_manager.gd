@@ -116,6 +116,24 @@ func get_default_profile() -> Dictionary:
 			"completed_chapters": [],
 			"last_scene_id": ""
 		},
+		"lifetime_stats": {
+			"matches_played": 0,
+			"total_wins": 0,
+			"wins_by_difficulty": {
+				"sunny": 0,
+				"sprint": 0,
+				"alley": 0,
+				"night": 0,
+				"last_whisker": 0,
+				"bare_paw": 0
+			},
+			"mice_popped_by_type": {},
+			"damage_by_cat": {},
+			"best_endless_round": 0,
+			"total_kibble_earned": 0,
+			"play_streak_current": 0,
+			"play_streak_best": 0
+		},
 		"mastery": {
 			"pip": 0,
 			"nibs": 0,

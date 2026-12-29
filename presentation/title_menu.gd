@@ -17,6 +17,7 @@ signal shop_pressed
 signal prestige_shop_pressed
 signal settings_pressed
 signal leaderboard_pressed
+signal stats_pressed
 signal coop_pressed
 
 var build_btn: Button
@@ -173,6 +174,10 @@ func _build_ui() -> void:
 	_add_menu_btn(center_vbox, "Leaderboards", func():
 		leaderboard_pressed.emit()
 	, Color(1.0, 0.88, 0.45))
+
+	_add_menu_btn(center_vbox, "Lifetime Stats", func():
+		stats_pressed.emit()
+	, Color(0.62, 0.86, 0.98))
 
 	_add_menu_btn(center_vbox, "Co-op Mode", func():
 		coop_pressed.emit()

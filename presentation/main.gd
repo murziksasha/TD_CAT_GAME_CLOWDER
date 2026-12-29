@@ -48,6 +48,8 @@ const DialogueOverlay = preload("res://presentation/dialogue_overlay.gd")
 const StoryModal = preload("res://presentation/story_modal.gd")
 const SimReplayManager = preload("res://sim/replay_manager.gd")
 const ReplayViewer = preload("res://presentation/replay_viewer.gd")
+const SimStatsTracker = preload("res://sim/stats_tracker.gd")
+const StatsModal = preload("res://presentation/stats_modal.gd")
 const SimLeaderboardManager = preload("res://sim/leaderboard_manager.gd")
 const SimEndless = preload("res://sim/endless.gd")
 const NetworkManager = preload("res://network/network_manager.gd")
@@ -131,6 +133,7 @@ var story_modal: StoryModal = null
 var dialogue_overlay: DialogueOverlay = null
 var replay_mgr: SimReplayManager = null
 var replay_viewer: ReplayViewer = null
+var stats_modal: StatsModal = null
 var last_saved_replay_id: String = ""
 var replay_mode_active: bool = false
 var replay_paused: bool = false
@@ -1156,6 +1159,13 @@ func _show_results_dialog(won: bool) -> void:
 			var post_sc = ch_res.get("post_scene", {})
 			if post_sc is Dictionary and not post_sc.is_empty() and DisplayServer.get_name() != "headless" and dialogue_overlay != null:
 				dialogue_overlay.play_scene(post_sc)
+		var cat_dmg_map: Dictionary = {}
+		for t in sim.towers:
+			cat_dmg_map[t.cat_id] = int(cat_dmg_map.get(t.cat_id, 0)) + int(round(t.damage_dealt))
+		if sim.hero != null and sim.hero.total_damage > 0.0:
+			cat_dmg_map[sim.hero.id] = int(cat_dmg_map.get(sim.hero.id, 0)) + int(round(sim.hero.total_damage))
+		SimStatsTracker.record_match(save_mgr, sim.mode, won, cat_dmg_map, sim.pops_by_type, sim.total_kibble_spent + sim.economy.kibble, sim.current_round if sim.endless_active else 0)
+		save_mgr.save_profile()
 		_update_profile_badge()
 
 	# Save deterministic replay
@@ -1830,6 +1840,7 @@ func _setup_meta_screens() -> void:
 	title_menu.setup(save_mgr, prop_sprites)
 	title_menu.visible = (DisplayServer.get_name() != "headless")
 	title_menu.leaderboard_pressed.connect(_open_leaderboard)
+	title_menu.stats_pressed.connect(_open_stats_modal)
 	$CanvasLayer/HUD.add_child(title_menu)
 
 	title_menu.play_pressed.connect(_open_map_select)
@@ -1868,6 +1879,15 @@ func _setup_meta_screens() -> void:
 			title_menu.visible = true
 	)
 	$CanvasLayer/HUD.add_child(story_modal)
+
+	stats_modal = StatsModal.new()
+	stats_modal.setup(save_mgr, localization)
+	stats_modal.visible = false
+	stats_modal.closed.connect(func():
+		if title_menu != null:
+			title_menu.visible = true
+	)
+	$CanvasLayer/HUD.add_child(stats_modal)
 
 	dialogue_overlay = DialogueOverlay.new()
 	dialogue_overlay.setup(localization)
@@ -1971,6 +1991,13 @@ func _exit_replay_mode() -> void:
 		replay_viewer.visible = false
 	_toggle_title_menu()
 
+func _open_stats_modal() -> void:
+	_close_all_modals()
+	if stats_modal != null:
+		stats_modal.refresh()
+		stats_modal.visible = true
+		MenuMotion.rebind(stats_modal)
+
 func _open_story_modal() -> void:
 	_close_all_modals()
 	if story_modal != null:
@@ -2035,6 +2062,7 @@ func _close_all_modals() -> void:
 	if title_menu != null: title_menu.visible = false
 	if map_select_modal != null: map_select_modal.visible = false
 	if story_modal != null: story_modal.visible = false
+	if stats_modal != null: stats_modal.visible = false
 	if loadout_modal != null: loadout_modal.visible = false
 	if pause_modal != null: pause_modal.visible = false
 	if den_modal != null: den_modal.visible = false

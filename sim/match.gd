@@ -89,6 +89,7 @@ var sells_count: int = 0
 var tricks_used_count: int = 0
 var max_cats_placed: int = 0
 var total_kibble_spent: int = 0
+var pops_by_type: Dictionary = {}
 var synergy_triggers_count: int = 0
 var boss_phase_callout: String = ""
 var boss_phase_callout_timer: float = 0.0

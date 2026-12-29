@@ -32,6 +32,7 @@ steps.push(
   { name: "Round 4: Story Campaign, Dialogue & Migration (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_story_campaign.gd"] },
   { name: "Round 4: New Cats (Cinder, Vesper) & Hero (Captain Clover) (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_round4_roster.gd"] },
   { name: "Round 4: Deterministic Replays, Seek & Storage (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_replays.gd"] },
+  { name: "Round 4: Lifetime Stats Tracking, Migration & Charts (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_stats.gd"] },
   { name: "Godot Headless Parse & Boot Check", cmd: godotBin, args: ["--headless", "--path", ".", "--quit"] }
 );
 
