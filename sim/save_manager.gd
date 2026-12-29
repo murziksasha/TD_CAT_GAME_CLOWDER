@@ -148,6 +148,12 @@ func get_default_profile() -> Dictionary:
 			"text_scale": 100,
 			"colorblind_shapes": true,
 			"audio_volume": 0.8,
+			"audio_master_volume": 0.8,
+			"audio_music_volume": 0.65,
+			"audio_sfx_volume": 0.85,
+			"audio_master_muted": false,
+			"audio_music_muted": false,
+			"audio_sfx_muted": false,
 			"language": "en"
 		},
 		"expansion_runs": {
@@ -269,6 +275,12 @@ func _migrate_profile_schema(loaded: Dictionary) -> Dictionary:
 		if medals[map_id] is Dictionary:
 			medals[map_id] = _migrate_dict(medals[map_id], blank_m)
 	merged["medals"] = medals
+	# Migrate legacy audio_volume -> audio_master_volume if master not explicitly saved
+	var raw_settings = loaded.get("settings", {})
+	if raw_settings is Dictionary and raw_settings.has("audio_volume") and not raw_settings.has("audio_master_volume"):
+		var legacy_vol := clampf(float(raw_settings.get("audio_volume", 0.8)), 0.0, 1.0)
+		merged["settings"]["audio_master_volume"] = legacy_vol
+		merged["settings"]["audio_volume"] = legacy_vol
 	return merged
 
 func load_profile() -> bool:

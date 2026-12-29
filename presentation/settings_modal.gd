@@ -14,8 +14,14 @@ var shake_btn: OptionButton
 var flash_check: CheckBox
 var text_scale_btn: OptionButton
 var audio_slider: HSlider
+var music_slider: HSlider
+var sfx_slider: HSlider
+var master_mute_check: CheckBox
+var music_mute_check: CheckBox
+var sfx_mute_check: CheckBox
 var lang_btn: OptionButton
 var mouse_sprites: Dictionary = {}
+var _loading_ui: bool = false
 
 func setup(p_save_mgr: SimSaveManager, p_mouse_sprites: Dictionary = {}) -> void:
 	save_mgr = p_save_mgr
@@ -34,20 +40,46 @@ func _get_icon(tex: Texture2D) -> Texture2D:
 		return atlas
 	return tex
 
-func _build_ui() -> void:
-	custom_minimum_size = Vector2(680, 560)
-	offset_left = 300.0
-	offset_top = 80.0
-	offset_right = 980.0
-	offset_bottom = 640.0
+func _add_volume_row(parent: VBoxContainer, label_text: String) -> Dictionary:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
 
-	var root_vbox := VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 14)
-	add_child(root_vbox)
+	var lbl := Label.new()
+	lbl.text = label_text
+	lbl.custom_minimum_size = Vector2(160, 0)
+	row.add_child(lbl)
+
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = 0.8
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(_on_setting_changed)
+	row.add_child(slider)
+
+	var mute_cb := CheckBox.new()
+	mute_cb.text = "Mute"
+	mute_cb.toggled.connect(_on_setting_changed)
+	row.add_child(mute_cb)
+
+	return {"slider": slider, "mute": mute_cb}
+
+func _build_ui() -> void:
+	custom_minimum_size = Vector2(720, 600)
+	offset_left = 280.0
+	offset_top = 60.0
+	offset_right = 1000.0
+	offset_bottom = 660.0
+
+	var outer_vbox := VBoxContainer.new()
+	outer_vbox.add_theme_constant_override("separation", 10)
+	add_child(outer_vbox)
 
 	# Header
 	var header_hbox := HBoxContainer.new()
-	root_vbox.add_child(header_hbox)
+	outer_vbox.add_child(header_hbox)
 
 	var title_lbl := Label.new()
 	title_lbl.text = "Settings & Accessibility"
@@ -64,7 +96,17 @@ func _build_ui() -> void:
 	)
 	header_hbox.add_child(close_btn)
 
-	root_vbox.add_child(HSeparator.new())
+	outer_vbox.add_child(HSeparator.new())
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer_vbox.add_child(scroll)
+
+	var root_vbox := VBoxContainer.new()
+	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_vbox.add_theme_constant_override("separation", 12)
+	scroll.add_child(root_vbox)
 
 	# 0. Auto-Start Waves
 	var auto_hbox := HBoxContainer.new()
@@ -124,20 +166,28 @@ func _build_ui() -> void:
 	text_scale_btn.item_selected.connect(_on_setting_changed)
 	text_hbox.add_child(text_scale_btn)
 
-	# 4. Audio Volume
-	var audio_vbox := VBoxContainer.new()
-	root_vbox.add_child(audio_vbox)
-	var audio_lbl := Label.new()
-	audio_lbl.text = "Audio Synthesizer Volume:"
-	audio_vbox.add_child(audio_lbl)
+	root_vbox.add_child(HSeparator.new())
 
-	audio_slider = HSlider.new()
-	audio_slider.min_value = 0.0
-	audio_slider.max_value = 1.0
-	audio_slider.step = 0.05
-	audio_slider.value = 0.8
-	audio_slider.value_changed.connect(_on_setting_changed)
-	audio_vbox.add_child(audio_slider)
+	# 4. Audio Mixer (Master, Music, SFX + Mute)
+	var audio_hdr := Label.new()
+	audio_hdr.text = "Audio Mixer:"
+	audio_hdr.add_theme_font_size_override("font_size", 14)
+	audio_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	root_vbox.add_child(audio_hdr)
+
+	var master_row := _add_volume_row(root_vbox, "Master Volume:")
+	audio_slider = master_row["slider"]
+	master_mute_check = master_row["mute"]
+
+	var music_row := _add_volume_row(root_vbox, "Music Volume:")
+	music_slider = music_row["slider"]
+	music_mute_check = music_row["mute"]
+
+	var sfx_row := _add_volume_row(root_vbox, "SFX Volume:")
+	sfx_slider = sfx_row["slider"]
+	sfx_mute_check = sfx_row["mute"]
+
+	root_vbox.add_child(HSeparator.new())
 
 	# 5. Language
 	var lang_hbox := HBoxContainer.new()
@@ -154,8 +204,6 @@ func _build_ui() -> void:
 	lang_btn.item_selected.connect(_on_setting_changed)
 	lang_hbox.add_child(lang_btn)
 
-	root_vbox.add_child(HSeparator.new())
-
 	# Replay Tutorial button
 	var tut_hbox := HBoxContainer.new()
 	root_vbox.add_child(tut_hbox)
@@ -171,6 +219,8 @@ func _build_ui() -> void:
 		visible = false
 	)
 	tut_hbox.add_child(replay_tut_btn)
+
+	root_vbox.add_child(HSeparator.new())
 
 	# 6. Permanent Coat Shape Strip (12 coats from Stage 3)
 	var coat_hdr := Label.new()
@@ -219,6 +269,7 @@ func _build_ui() -> void:
 func _load_current_settings() -> void:
 	if save_mgr == null:
 		return
+	_loading_ui = true
 	var s: Dictionary = save_mgr.data.get("settings", {})
 
 	auto_start_check.button_pressed = bool(s.get("auto_start", false))
@@ -235,13 +286,19 @@ func _load_current_settings() -> void:
 		125: text_scale_btn.selected = 1
 		150: text_scale_btn.selected = 2
 
-	audio_slider.value = float(s.get("audio_volume", 0.8))
+	audio_slider.value = float(s.get("audio_master_volume", s.get("audio_volume", 0.8)))
+	music_slider.value = float(s.get("audio_music_volume", 0.65))
+	sfx_slider.value = float(s.get("audio_sfx_volume", 0.85))
+	master_mute_check.button_pressed = bool(s.get("audio_master_muted", false))
+	music_mute_check.button_pressed = bool(s.get("audio_music_muted", false))
+	sfx_mute_check.button_pressed = bool(s.get("audio_sfx_muted", false))
 
 	var l = str(s.get("language", "en"))
 	lang_btn.selected = 1 if l == "uk" else 0
+	_loading_ui = false
 
 func _on_setting_changed(_val = null) -> void:
-	if save_mgr == null:
+	if save_mgr == null or _loading_ui:
 		return
 	var s: Dictionary = save_mgr.data.get("settings", {})
 
@@ -255,7 +312,13 @@ func _on_setting_changed(_val = null) -> void:
 	var scale_options = [100, 125, 150]
 	s["text_scale"] = scale_options[text_scale_btn.selected]
 
+	s["audio_master_volume"] = audio_slider.value
 	s["audio_volume"] = audio_slider.value
+	s["audio_music_volume"] = music_slider.value
+	s["audio_sfx_volume"] = sfx_slider.value
+	s["audio_master_muted"] = master_mute_check.button_pressed
+	s["audio_music_muted"] = music_mute_check.button_pressed
+	s["audio_sfx_muted"] = sfx_mute_check.button_pressed
 
 	s["language"] = "uk" if lang_btn.selected == 1 else "en"
 

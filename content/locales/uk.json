@@ -164,5 +164,10 @@
   "ui.tut_trick_title": "4/5 Застосуй трюк",
   "ui.tut_trick_desc": "Активуй Трюк або здібність Героя з нижньої панелі під час бою.",
   "ui.tut_sell_title": "5/5 Продай кота",
-  "ui.tut_sell_desc": "Обери кота й натисни «Продати», щоб повернути 70% Корму."
+  "ui.tut_sell_desc": "Обери кота й натисни «Продати», щоб повернути 70% Корму.",
+  "settings.audio_mixer": "Мікшер аудіо",
+  "settings.master_volume": "Загальна гучність",
+  "settings.music_volume": "Гучність музики",
+  "settings.sfx_volume": "Гучність ефектів",
+  "settings.mute": "Вимкнути"
 }

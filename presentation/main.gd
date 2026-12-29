@@ -299,6 +299,7 @@ func _ready() -> void:
 	combat_vfx = CombatVfx.new()
 	presentation_audio = PresentationAudio.new()
 	presentation_audio.setup(self)
+	presentation_audio.set_music_state("menu")
 	_setup_balcony_camera()
 	_load_art()
 	_build_cat_dock()
@@ -971,6 +972,11 @@ func _show_results_dialog(won: bool) -> void:
 		_daily_challenge_active = false
 		SimDailyRewards.record_daily_challenge_completed(save_mgr, int(Time.get_unix_time_from_system()))
 		save_mgr.save_profile()
+	if presentation_audio != null:
+		if won:
+			presentation_audio.play_victory()
+		else:
+			presentation_audio.play_defeat()
 	if won:
 		results_title_lbl.text = "🏆 VICTORY — Alley Cleared!"
 		results_title_lbl.add_theme_color_override("font_color", Color(0.4, 1.0, 0.4))
@@ -1656,7 +1662,7 @@ func _setup_meta_screens() -> void:
 	daily_rewards_modal.setup(save_mgr)
 	daily_rewards_modal.visible = false
 	daily_rewards_modal.launch_daily_challenge.connect(_on_launch_daily_challenge)
-	daily_rewards_modal.rewards_claimed.connect(func(_r): _update_profile_badge(); _evaluate_and_toast_achievements(); if title_menu != null: title_menu.update_profile_display(save_mgr))
+	daily_rewards_modal.rewards_claimed.connect(func(_r): if presentation_audio != null: presentation_audio.play_daily_reward(); _update_profile_badge(); _evaluate_and_toast_achievements(); if title_menu != null: title_menu.update_profile_display(save_mgr))
 	$CanvasLayer/HUD.add_child(daily_rewards_modal)
 
 	achievements_modal = AchievementsModal.new()
@@ -1826,6 +1832,8 @@ func _start_match_from_loadout(p_map_id: String, p_mode: int, hero_id: String, t
 			if mode_select_btn.get_item_id(i) == p_mode:
 				mode_select_btn.selected = i
 				break
+	if presentation_audio != null:
+		presentation_audio.play_music_for_map(p_map_id)
 	_on_results_retry()
 
 func _close_all_modals() -> void:
@@ -1951,6 +1959,8 @@ func _toggle_title_menu() -> void:
 		_close_all_modals()
 		title_menu.update_profile_display(save_mgr)
 		title_menu.visible = true
+		if presentation_audio != null:
+			presentation_audio.set_music_state("menu")
 
 func _apply_comfort_settings() -> void:
 	if save_mgr == null:
@@ -1963,7 +1973,7 @@ func _apply_comfort_settings() -> void:
 		var shake := str(s.get("screen_shake", "low")).to_lower()
 		combat_vfx.shake_mode = 0 if shake == "off" else (2 if shake == "full" else 1)
 	if presentation_audio != null:
-		presentation_audio.master_volume = float(s.get("audio_volume", 0.8))
+		presentation_audio.apply_settings(s)
 
 func _on_settings_modal_changed() -> void:
 	if save_mgr == null:
@@ -2202,6 +2212,8 @@ func _process(delta: float) -> void:
 		combat_vfx.advance(delta)
 		if world_camera != null:
 			world_camera.offset = combat_vfx.shake_offset
+	if presentation_audio != null:
+		presentation_audio.tick(delta)
 	_drain_presentation_log()
 	if kibble_toast_timer > 0.0:
 		kibble_toast_timer = maxf(0.0, kibble_toast_timer - delta)
@@ -2219,6 +2231,8 @@ func _update_boss_health_bar() -> void:
 			if active_boss == null or u.max_body_hp > active_boss.max_body_hp:
 				active_boss = u
 	if active_boss == null:
+		if boss_bar_panel.visible and presentation_audio != null:
+			presentation_audio.return_music_from_boss()
 		boss_bar_panel.visible = false
 		return
 	boss_bar_panel.visible = true

@@ -164,5 +164,10 @@
   "ui.tut_trick_title": "4/5 Use a Trick",
   "ui.tut_trick_desc": "Trigger a Trick or Hero ability from the bottom bar during battle.",
   "ui.tut_sell_title": "5/5 Sell a Cat",
-  "ui.tut_sell_desc": "Select a cat and press Sell to recover 70% of its Kibble cost."
+  "ui.tut_sell_desc": "Select a cat and press Sell to recover 70% of its Kibble cost.",
+  "settings.audio_mixer": "Audio Mixer",
+  "settings.master_volume": "Master Volume",
+  "settings.music_volume": "Music Volume",
+  "settings.sfx_volume": "SFX Volume",
+  "settings.mute": "Mute"
 }
