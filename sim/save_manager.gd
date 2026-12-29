@@ -127,7 +127,9 @@ func get_default_profile() -> Dictionary:
 			"miso": 0,
 			"marlow": 0,
 			"bub": 0,
-			"honey": 0
+			"honey": 0,
+			"cinder": 0,
+			"vesper": 0
 		},
 		"mastery_rank10_claimed": {},
 		"medals": {

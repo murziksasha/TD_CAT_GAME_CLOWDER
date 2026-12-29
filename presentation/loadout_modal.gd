@@ -13,7 +13,8 @@ const HEROES := [
 	{"id": "mittens", "name": "Mittens", "role": "Alley Scout • Speed & Crit"},
 	{"id": "duchess", "name": "Duchess", "role": "Satin Diva • Range & Charm"},
 	{"id": "baron", "name": "Baron Salt", "role": "Harbor Captain • Heavy Bite"},
-	{"id": "pebble", "name": "Sister Pebble", "role": "Cloister • Ward & Bless"}
+	{"id": "pebble", "name": "Sister Pebble", "role": "Cloister • Ward & Bless"},
+	{"id": "clover", "name": "Captain Clover", "role": "Lantern Scout • Acid & Tonic"}
 ]
 
 var save_mgr: SimSaveManager

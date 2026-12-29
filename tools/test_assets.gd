@@ -27,6 +27,13 @@ func _init() -> void:
 		var frames: int = int(ssize.x) / maxi(1, int(ssize.y))
 		_assert(int(ssize.x) == 1280 and int(ssize.y) == 128 and frames == 10, "honey_sheet.png is 1280x128 with 10 frames (got %dx%d, %d frames)" % [int(ssize.x), int(ssize.y), frames])
 
+	# 1b. Round 4 cats & hero portraits + 10-frame animated sprite sheets
+	for r4_id in ["cinder", "vesper", "clover"]:
+		var p_tex = load("res://presentation/art/cats/%s.png" % r4_id)
+		_assert(p_tex is Texture2D and int(p_tex.get_size().x) == 168 and int(p_tex.get_size().y) == 245, "%s.png portrait is 168x245" % r4_id)
+		var s_tex = load("res://presentation/art/cats/%s_sheet.png" % r4_id)
+		_assert(s_tex is Texture2D and int(s_tex.get_size().x) == 1280 and int(s_tex.get_size().y) == 128, "%s_sheet.png is 1280x128 (10 frames)" % r4_id)
+
 	# 2. Cosmetic raster sprites
 	var expected_cosmetics := [
 		"hat_crown_yarn", "hat_crown_milestone", "hat_tricorne", "hat_royal_beret",

@@ -365,7 +365,7 @@ func _load_cat_catalog() -> Dictionary:
 func _load_art() -> void:
 	if cat_catalog.is_empty():
 		_load_cat_catalog()
-	for id in cat_order + ["mittens", "duchess", "baron", "pebble"]:
+	for id in cat_order + ["mittens", "duchess", "baron", "pebble", "clover"]:
 		cat_sprites[id] = _load_sheet_or_static("res://presentation/art/cats/%s" % id)
 	for id in ["rust", "slate", "moss", "grain", "sugar", "soot", "frost", "ink", "iron", "marble", "prism", "porcelain"]:
 		mouse_sprites[id] = _load_sheet_or_static("res://presentation/art/mice/%s" % id, "_walk")
@@ -487,7 +487,8 @@ func _init_simulation(p_map_id: String = "", p_mode: int = -1) -> void:
 		"mittens": _load_json("res://content/heroes/mittens.json"),
 		"duchess": _load_json("res://content/heroes/duchess.json"),
 		"baron": _load_json("res://content/heroes/baron.json"),
-		"pebble": _load_json("res://content/heroes/pebble.json")
+		"pebble": _load_json("res://content/heroes/pebble.json"),
+		"clover": _load_json("res://content/heroes/clover.json")
 	}
 	
 	var modifier_rules := _load_json("res://content/modifiers.json")
@@ -544,7 +545,8 @@ func _build_cat_dock() -> void:
 		{"id": "mittens", "name": "Mittens", "cost": 600, "is_hero": true},
 		{"id": "duchess", "name": "Duchess", "cost": 750, "is_hero": true},
 		{"id": "baron", "name": "Baron Salt", "cost": 700, "is_hero": true},
-		{"id": "pebble", "name": "Sister Pebble", "cost": 900, "is_hero": true}
+		{"id": "pebble", "name": "Sister Pebble", "cost": 900, "is_hero": true},
+		{"id": "clover", "name": "Captain Clover", "cost": 725, "is_hero": true}
 	])
 	
 	for c in cats_to_show:
