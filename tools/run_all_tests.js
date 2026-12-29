@@ -24,6 +24,7 @@ steps.push(
   { name: "Phase 2: Sprint, 3-Star, Economy & Boutique (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_phase2_retention.gd"] },
   { name: "Phase 3: Synergies, Duo Feats & Boss Phases (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_phase3_combat.gd"] },
   { name: "Phase 4: New Maps, Enemies, Honey & Seasonal Sets (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_phase4_content.gd"] },
+  { name: "Asset Loading & Sprite Sheet Check (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_assets.gd"] },
   { name: "Godot Headless Parse & Boot Check", cmd: godotBin, args: ["--headless", "--path", ".", "--quit"] }
 );
 
