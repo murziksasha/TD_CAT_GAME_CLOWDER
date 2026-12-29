@@ -34,6 +34,7 @@ steps.push(
   { name: "Round 4: Deterministic Replays, Seek & Storage (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_replays.gd"] },
   { name: "Round 4: Lifetime Stats Tracking, Migration & Charts (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_stats.gd"] },
   { name: "Round 4: 3-Locale Parity (EN / UK / RU) (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_locale_parity.gd"] },
+  { name: "Round 4: Touch Input Gestures & Hit Targets (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_touch_input.gd"] },
   { name: "Godot Headless Parse & Boot Check", cmd: godotBin, args: ["--headless", "--path", ".", "--quit"] }
 );
 

@@ -50,6 +50,7 @@ const SimReplayManager = preload("res://sim/replay_manager.gd")
 const ReplayViewer = preload("res://presentation/replay_viewer.gd")
 const SimStatsTracker = preload("res://sim/stats_tracker.gd")
 const StatsModal = preload("res://presentation/stats_modal.gd")
+const TouchInputHelper = preload("res://presentation/touch_input.gd")
 const SimLeaderboardManager = preload("res://sim/leaderboard_manager.gd")
 const SimEndless = preload("res://sim/endless.gd")
 const NetworkManager = preload("res://network/network_manager.gd")
@@ -134,6 +135,7 @@ var dialogue_overlay: DialogueOverlay = null
 var replay_mgr: SimReplayManager = null
 var replay_viewer: ReplayViewer = null
 var stats_modal: StatsModal = null
+var touch_helper: TouchInputHelper = TouchInputHelper.new()
 var last_saved_replay_id: String = ""
 var replay_mode_active: bool = false
 var replay_paused: bool = false
@@ -1990,6 +1992,21 @@ func _exit_replay_mode() -> void:
 	if replay_viewer != null:
 		replay_viewer.visible = false
 	_toggle_title_menu()
+
+func _handle_touch_event(event: InputEvent) -> void:
+	if touch_helper == null:
+		return
+	var now_sec := float(Time.get_ticks_msec()) * 0.001
+	var vp_size := get_viewport_rect().size
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			touch_helper.on_touch_down(st.index, st.position, now_sec)
+		else:
+			touch_helper.on_touch_up(st.index, st.position, now_sec)
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		touch_helper.on_touch_drag(sd.index, sd.position, sd.relative, vp_size, Vector2(1280.0, 720.0))
 
 func _open_stats_modal() -> void:
 	_close_all_modals()
