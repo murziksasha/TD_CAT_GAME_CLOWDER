@@ -205,6 +205,7 @@ var results_immunity_lbl: Label
 var results_coaching_lbl: Label
 var results_unlock_lbl: Label
 var results_retry_btn: Button
+var results_endless_btn: Button = null
 var results_map_btn: Button
 
 # Between-round removable-clutter card. Opening it never spends Kibble; only its
