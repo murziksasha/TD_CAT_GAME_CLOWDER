@@ -32,6 +32,7 @@ const DailyRewardsModal = preload("res://presentation/daily_rewards_modal.gd")
 const SimDailyRewards = preload("res://sim/daily_rewards.gd")
 const SimStars = preload("res://sim/stars.gd")
 const CosmeticOverlay = preload("res://presentation/cosmetic_overlay.gd")
+const SimSynergies = preload("res://sim/synergies.gd")
 const SettingsModal = preload("res://presentation/settings_modal.gd")
 const LeaderboardModal = preload("res://presentation/leaderboard_modal.gd")
 const CoopModal = preload("res://presentation/coop_modal.gd")
@@ -1652,6 +1653,28 @@ func _setup_meta_screens() -> void:
 		kibble_toast_lbl.add_theme_color_override("font_outline_color", Color(0.12, 0.08, 0.04))
 		kibble_toast_lbl.add_theme_constant_override("outline_size", 3)
 		$CanvasLayer/HUD.add_child(kibble_toast_lbl)
+	if boss_bar_panel == null:
+		boss_bar_panel = PanelContainer.new()
+		boss_bar_panel.name = "BossBarPanel"
+		boss_bar_panel.visible = false
+		boss_bar_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		boss_bar_panel.offset_left = -210.0
+		boss_bar_panel.offset_right = 210.0
+		boss_bar_panel.offset_top = 98.0
+		boss_bar_panel.offset_bottom = 142.0
+		var b_vbox := VBoxContainer.new()
+		b_vbox.add_theme_constant_override("separation", 2)
+		boss_bar_panel.add_child(b_vbox)
+		boss_bar_lbl = Label.new()
+		boss_bar_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		boss_bar_lbl.add_theme_font_size_override("font_size", 12)
+		boss_bar_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+		b_vbox.add_child(boss_bar_lbl)
+		boss_bar_progress = ProgressBar.new()
+		boss_bar_progress.custom_minimum_size = Vector2(390, 14)
+		boss_bar_progress.show_percentage = false
+		b_vbox.add_child(boss_bar_progress)
+		$CanvasLayer/HUD.add_child(boss_bar_panel)
 
 	settings_modal = SettingsModal.new()
 	settings_modal.setup(save_mgr, mouse_sprites)
@@ -2100,6 +2123,26 @@ func _process(delta: float) -> void:
 			kibble_toast_lbl.visible = false
 	balcony_hint_time = maxf(0.0, balcony_hint_time - delta)
 	queue_redraw()
+
+func _update_boss_health_bar() -> void:
+	if boss_bar_panel == null or sim == null:
+		return
+	var active_boss = null
+	for u in sim.units:
+		if u.is_alive and u.is_rat:
+			if active_boss == null or u.max_body_hp > active_boss.max_body_hp:
+				active_boss = u
+	if active_boss == null:
+		boss_bar_panel.visible = false
+		return
+	boss_bar_panel.visible = true
+	var p_num := int(active_boss.boss_phase) + 1
+	var callout := (" — " + sim.boss_phase_callout) if not sim.boss_phase_callout.is_empty() else ""
+	boss_bar_lbl.text = "%s [Phase %d/3] %d / %d HP%s" % [
+		active_boss.unit_type.capitalize(), p_num, active_boss.body_hp, active_boss.max_body_hp, callout
+	]
+	boss_bar_progress.max_value = maxf(1.0, float(active_boss.max_body_hp))
+	boss_bar_progress.value = clampf(float(active_boss.body_hp), 0.0, float(active_boss.max_body_hp))
 
 func _show_kibble_breakdown_toast(round_num: int, bd: Dictionary) -> void:
 	if kibble_toast_lbl == null or bd.is_empty():
@@ -2844,6 +2887,7 @@ func _mode_display_name(mode_val: int) -> String:
 	return "Sunny"
 
 func _update_ui() -> void:
+	_update_boss_health_bar()
 	if sim == null:
 		return
 	_update_profile_badge()
@@ -3022,6 +3066,15 @@ func _draw() -> void:
 	if combat_vfx != null:
 		combat_vfx.draw(self)
 	_draw_placement_preview()
+	if placing_cat_id != "" and not is_placing_hero:
+		var syn_links := SimSynergies.get_placement_synergy_links(placing_cat_id, mouse_pos, sim.towers, 140.0)
+		for lnk in syn_links:
+			var t_other = lnk["tower"]
+			var col: Color = lnk["color"]
+			draw_dashed_line(mouse_pos, t_other.position, Color(col.r, col.g, col.b, 0.85), 2.5, 6.0)
+			draw_arc(t_other.position, t_other.footprint_radius + 6.0, 0.0, TAU, 24, col, 2.0)
+			var mid: Vector2 = (mouse_pos + t_other.position) * 0.5
+			draw_string(ThemeDB.fallback_font, mid + Vector2(-40, -6), str(lnk["synergy_name"]), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, col)
 
 func _draw_lab_overlays() -> void:
 	var colors := {

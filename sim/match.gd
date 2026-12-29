@@ -3,6 +3,7 @@ class_name SimMatch
 extends RefCounted
 
 const SimConstants = preload("res://sim/constants.gd")
+const SimSynergies = preload("res://sim/synergies.gd")
 const SimEconomy = preload("res://sim/economy.gd")
 const SimReplay = preload("res://sim/replay.gd")
 const SimTower = preload("res://sim/tower.gd")
@@ -76,6 +77,9 @@ var sells_count: int = 0
 var tricks_used_count: int = 0
 var max_cats_placed: int = 0
 var total_kibble_spent: int = 0
+var synergy_triggers_count: int = 0
+var boss_phase_callout: String = ""
+var boss_phase_callout_timer: float = 0.0
 var catnip_frenzy_time: float = 0.0
 
 # Loaded data repositories
@@ -924,6 +928,10 @@ func tick() -> void:
 		lantern_reveal_time = maxf(0.0, lantern_reveal_time - dt)
 	if catnip_frenzy_time > 0.0:
 		catnip_frenzy_time = maxf(0.0, catnip_frenzy_time - dt)
+	if boss_phase_callout_timer > 0.0:
+		boss_phase_callout_timer = maxf(0.0, boss_phase_callout_timer - dt)
+		if boss_phase_callout_timer <= 0.0:
+			boss_phase_callout = ""
 		if catnip_frenzy_time <= 0.0:
 			_update_aura_buffs()
 			
@@ -1472,6 +1480,50 @@ func _process_hit_result(src_tower: SimTower, unit: SimUnit, hit_res: Dictionary
 				if buff_t != null and buff_t.cat_id == "miso":
 					buff_t.add_feat_xp(float(hit_res.damage_dealt) * 0.25)
 					buff_t.total_buff_damage_assisted += hit_res.damage_dealt
+			# Phase 3: Elemental & Role Synergies
+			var syn_dmg_type := src_tower.damage_type if src_tower != null else event_damage_type
+			var syn := SimSynergies.evaluate_hit_synergy(syn_dmg_type, unit, int(hit_res.damage_dealt))
+			if not syn.is_empty():
+				synergy_triggers_count += 1
+				_note_presentation("synergy", {"id": unit.id, "synergy": syn["id"], "name": syn["name"], "s": unit.s})
+				var syn_bonus := int(syn.get("bonus_damage", 0))
+				if syn_bonus > 0 and unit.is_alive:
+					var sres := unit.hit(syn_bonus, SimConstants.DamageType.TRUE)
+					if sres.damage_dealt > 0:
+						total_hp_removed += int(sres.hp_removed)
+						src_tower.damage_dealt += int(sres.damage_dealt)
+				var aoe_r := float(syn.get("aoe_radius", 0.0))
+				if aoe_r > 0.0:
+					var u_pos := get_point_on_path(unit.s, unit.path_index)
+					var aoe_dmg := int(syn.get("aoe_damage", 1))
+					for other in units:
+						if other != unit and other.is_alive:
+							if get_point_on_path(other.s, other.path_index).distance_to(u_pos) <= aoe_r:
+								var ores := other.hit(aoe_dmg, SimConstants.DamageType.TRUE)
+								if ores.damage_dealt > 0:
+									total_hp_removed += int(ores.hp_removed)
+									src_tower.damage_dealt += int(ores.damage_dealt)
+				var ch_cnt := int(syn.get("chain_count", 0))
+				if ch_cnt > 0:
+					var u_pos2 := get_point_on_path(unit.s, unit.path_index)
+					var ch_r := float(syn.get("chain_radius", 85.0))
+					var ch_dmg := int(syn.get("chain_damage", 1))
+					var chained := 0
+					for other in units:
+						if chained >= ch_cnt:
+							break
+						if other != unit and other.is_alive:
+							if get_point_on_path(other.s, other.path_index).distance_to(u_pos2) <= ch_r:
+								var cres := other.hit(ch_dmg, SimConstants.DamageType.TRUE)
+								if cres.damage_dealt > 0:
+									total_hp_removed += int(cres.hp_removed)
+									src_tower.damage_dealt += int(cres.damage_dealt)
+								chained += 1
+				var ref_chill := float(syn.get("refresh_chill", 0.0))
+				if ref_chill > 0.0 and unit.is_alive:
+					unit.status.apply_slow(0.30, ref_chill)
+			if unit.is_rat and unit.is_alive:
+				_check_boss_phase_transition(unit)
 			if unit.status.freeze_time > 0.0:
 				for t in towers:
 					if t.cat_id == "pudding" and t.position.distance_to(get_point_on_path(unit.s, unit.path_index)) <= t.get_effective_range():
@@ -1938,3 +1990,41 @@ func use_trick(trick_id: String, target_pos: Vector2 = Vector2.ZERO) -> Dictiona
 
 
 
+
+func _check_boss_phase_transition(unit: SimUnit) -> void:
+	if unit == null or not unit.is_rat or not unit.is_alive or unit.max_body_hp <= 0:
+		return
+	if not (unit.unit_type in ["burrow", "monarch", "matriarch"]):
+		return
+	var hp_ratio := float(unit.body_hp) / float(unit.max_body_hp)
+	var target_phase := unit.boss_phase
+	if unit.boss_phase < 1 and hp_ratio <= 0.66:
+		target_phase = 1
+	elif unit.boss_phase < 2 and hp_ratio <= 0.33:
+		target_phase = 2
+	if target_phase == unit.boss_phase:
+		return
+	unit.boss_phase = target_phase
+	unit.phase_transition_timer = 1.2
+	boss_phase_callout = "%s — Phase %d!" % [unit.unit_type.capitalize(), target_phase + 1]
+	boss_phase_callout_timer = 2.8
+	_note_presentation("boss_phase", {"id": unit.id, "rat": unit.unit_type, "phase": target_phase + 1, "s": unit.s})
+	var add_s := maxf(0.0, unit.s - 28.0)
+	match unit.unit_type:
+		"burrow":
+			spawn_unit({"coat": "iron", "path_index": unit.path_index}, add_s)
+			spawn_unit({"coat": "moss", "path_index": unit.path_index}, maxf(0.0, add_s - 14.0))
+		"monarch":
+			spawn_unit({"coat": "soot", "path_index": unit.path_index}, add_s)
+			spawn_unit({"coat": "ink", "path_index": unit.path_index}, maxf(0.0, add_s - 14.0))
+			spawn_unit({"coat": "porcelain", "path_index": unit.path_index}, maxf(0.0, add_s - 28.0))
+		"matriarch":
+			spawn_unit({"coat": "porcelain", "path_index": unit.path_index}, add_s)
+			spawn_unit({"coat": "prism", "path_index": unit.path_index}, maxf(0.0, add_s - 14.0))
+
+func get_board_cat_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for t in towers:
+		if not ids.has(t.cat_id):
+			ids.append(t.cat_id)
+	return ids

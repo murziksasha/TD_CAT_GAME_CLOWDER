@@ -1,0 +1,175 @@
+{
+  "synergies": {
+    "thermal_shatter": {
+      "id": "thermal_shatter",
+      "name": "Thermal Shatter",
+      "trigger_damage_types": [
+        "Blast"
+      ],
+      "required_statuses": [
+        "freeze",
+        "chill"
+      ],
+      "bonus_damage_ratio": 0.45,
+      "aoe_radius": 48,
+      "aoe_damage_ratio": 0.5,
+      "color": "#66e0ff",
+      "desc": "Blast hitting a Frozen or Chilled target deals +45% damage and shatters frost in a 48px burst."
+    },
+    "voltaic_corrosion": {
+      "id": "voltaic_corrosion",
+      "name": "Voltaic Corrosion",
+      "trigger_damage_types": [
+        "Magic"
+      ],
+      "required_statuses": [
+        "acid"
+      ],
+      "bonus_damage_ratio": 0,
+      "chain_count": 3,
+      "chain_radius": 85,
+      "chain_damage_ratio": 0.4,
+      "color": "#98ff66",
+      "desc": "Magic hitting a Corroded target chains to up to 3 nearby enemies within 85px for 40% damage."
+    },
+    "marked_ambush": {
+      "id": "marked_ambush",
+      "name": "Marked Ambush",
+      "trigger_damage_types": [
+        "Claw",
+        "Bite"
+      ],
+      "required_statuses": [
+        "mark",
+        "hex"
+      ],
+      "bonus_damage_ratio": 0.35,
+      "color": "#ffd452",
+      "desc": "Claw or Bite hitting a Marked or Hexed target deals +35% bonus damage."
+    },
+    "steam_scald": {
+      "id": "steam_scald",
+      "name": "Steam Scald",
+      "trigger_damage_types": [
+        "Burn"
+      ],
+      "required_statuses": [
+        "chill"
+      ],
+      "bonus_damage_ratio": 0.3,
+      "refresh_chill_duration": 1.5,
+      "color": "#ff9b54",
+      "desc": "Burn hitting a Chilled target deals +30% bonus damage and refreshes Chill."
+    }
+  },
+  "pairs": [
+    {
+      "cats": [
+        "pudding",
+        "biscuit"
+      ],
+      "synergy": "thermal_shatter",
+      "name": "Thermal Shatter",
+      "color": "#66e0ff"
+    },
+    {
+      "cats": [
+        "bub",
+        "nim"
+      ],
+      "synergy": "voltaic_corrosion",
+      "name": "Voltaic Corrosion",
+      "color": "#98ff66"
+    },
+    {
+      "cats": [
+        "sable",
+        "pip"
+      ],
+      "synergy": "marked_ambush",
+      "name": "Marked Ambush",
+      "color": "#ffd452"
+    },
+    {
+      "cats": [
+        "marlow",
+        "nibs"
+      ],
+      "synergy": "marked_ambush",
+      "name": "Harbor Ambush",
+      "color": "#ffd452"
+    },
+    {
+      "cats": [
+        "honey",
+        "biscuit"
+      ],
+      "synergy": "thermal_shatter",
+      "name": "Honeyed Blast",
+      "color": "#ffbf47"
+    },
+    {
+      "cats": [
+        "nibs",
+        "pudding"
+      ],
+      "synergy": "steam_scald",
+      "name": "Steam Scald",
+      "color": "#ff9b54"
+    }
+  ],
+  "duo_feats": [
+    {
+      "id": "duo_frostfire_pact",
+      "name": "Duo: Frostfire Pact",
+      "cats": [
+        "pudding",
+        "biscuit"
+      ],
+      "desc": "Pudding & Biscuit synergy: +15% range and +1 damage vs Chilled/Frozen",
+      "range_mult": 0.15,
+      "damage_add": 1,
+      "weight": 14,
+      "is_duo": true
+    },
+    {
+      "id": "duo_venom_spark",
+      "name": "Duo: Venom Spark",
+      "cats": [
+        "bub",
+        "nim"
+      ],
+      "desc": "Bub & Nim synergy: +12% attack speed and +2 pierce on chain hits",
+      "speed_mult": 0.12,
+      "pierce_add": 2,
+      "weight": 14,
+      "is_duo": true
+    },
+    {
+      "id": "duo_guild_ambush",
+      "name": "Duo: Guild Ambush",
+      "cats": [
+        "sable",
+        "pip"
+      ],
+      "desc": "Sable & Pip synergy: +1 damage and +10% attack speed vs Marked targets",
+      "damage_add": 1,
+      "speed_mult": 0.1,
+      "weight": 14,
+      "is_duo": true
+    },
+    {
+      "id": "duo_harbor_cannonade",
+      "name": "Duo: Harbor Cannonade",
+      "cats": [
+        "marlow",
+        "nibs"
+      ],
+      "desc": "Marlow & Nibs synergy: +15% attack speed and +1 pierce",
+      "speed_mult": 0.15,
+      "pierce_add": 1,
+      "weight": 14,
+      "is_duo": true
+    }
+  ]
+}

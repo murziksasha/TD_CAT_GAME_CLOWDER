@@ -130,6 +130,13 @@
     "golden_courier": "Golden Courier Mouse",
     "consolation_fc": "Consolation Fishcoin",
     "map_theme": "Map Theme",
-    "pedestal": "Pedestal"
+    "pedestal": "Pedestal",
+    "synergy_thermal_shatter": "Thermal Shatter!",
+    "synergy_voltaic_corrosion": "Voltaic Corrosion!",
+    "synergy_marked_ambush": "Marked Ambush!",
+    "synergy_steam_scald": "Steam Scald!",
+    "boss_phase": "Boss Phase",
+    "miniboss_ironback": "Ironback Captain",
+    "duo_feat": "Duo Feat"
   }
 }

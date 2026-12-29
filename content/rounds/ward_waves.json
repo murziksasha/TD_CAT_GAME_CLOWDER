@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "wards": {
+    "Sunlit Alleys": {
+      "chapter": 1,
+      "boss_map": "courtyard_fountain",
+      "intro_waves": {
+        "1": "rust",
+        "3": "slate",
+        "5": "moss",
+        "9": "grain",
+        "15": "ironback_captain"
+      },
+      "rest_rounds": [
+        8,
+        14,
+        22,
+        30,
+        38
+      ],
+      "pressure_rounds": [
+        10,
+        15,
+        24,
+        32,
+        40
+      ]
+    },
+    "Market Quarter": {
+      "chapter": 2,
+      "boss_map": "grand_bazaar",
+      "intro_waves": {
+        "6": "soot",
+        "12": "iron",
+        "18": "ironback_captain",
+        "24": "shadow"
+      },
+      "rest_rounds": [
+        9,
+        16,
+        23,
+        31,
+        39
+      ],
+      "pressure_rounds": [
+        12,
+        18,
+        26,
+        35,
+        40
+      ]
+    },
+    "Harbor Docks": {
+      "chapter": 3,
+      "boss_map": "lighthouse_jetty",
+      "intro_waves": {
+        "8": "frost",
+        "14": "ink",
+        "18": "ironback_captain",
+        "28": "porcelain"
+      },
+      "rest_rounds": [
+        10,
+        17,
+        25,
+        33,
+        45
+      ],
+      "pressure_rounds": [
+        14,
+        18,
+        28,
+        40,
+        60
+      ]
+    },
+    "Rooftop Spires": {
+      "chapter": 4,
+      "boss_map": "clocktower_eaves",
+      "intro_waves": {
+        "10": "marble",
+        "16": "ironback_captain",
+        "22": "prism",
+        "30": "porcelain"
+      },
+      "rest_rounds": [
+        12,
+        19,
+        27,
+        36,
+        50
+      ],
+      "pressure_rounds": [
+        16,
+        24,
+        34,
+        40,
+        60
+      ]
+    },
+    "Shadow Sewers": {
+      "chapter": 5,
+      "boss_map": "the_warren",
+      "intro_waves": {
+        "7": "shadow",
+        "15": "ironback_captain",
+        "25": "plated",
+        "40": "burrow"
+      },
+      "rest_rounds": [
+        11,
+        18,
+        29,
+        44,
+        58
+      ],
+      "pressure_rounds": [
+        15,
+        25,
+        40,
+        60,
+        80
+      ]
+    }
+  }
+}

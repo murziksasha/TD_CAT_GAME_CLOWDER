@@ -133,15 +133,19 @@
     ],
     "12": [
       {
+        "count": 1,
+        "rat": "ironback_captain",
+        "spacing": 1
+      },
+      {
         "count": 6,
         "coat": "porcelain",
         "spacing": 0.85
       },
       {
-        "count": 12,
+        "count": 8,
         "coat": "iron",
-        "spacing": 0.4,
-        "plated": true
+        "spacing": 0.45
       }
     ],
     "13": [

@@ -130,6 +130,13 @@
     "golden_courier": "Золота Миша-Кур'єр",
     "consolation_fc": "Втішні Рибомонети",
     "map_theme": "Тема мапи",
-    "pedestal": "П'єдестал"
+    "pedestal": "П'єдестал",
+    "synergy_thermal_shatter": "Термічний Розкол!",
+    "synergy_voltaic_corrosion": "Вольтова Корозія!",
+    "synergy_marked_ambush": "Мічена Засідка!",
+    "synergy_steam_scald": "Паровий Опік!",
+    "boss_phase": "Фаза Боса",
+    "miniboss_ironback": "Капітан Залізноспин",
+    "duo_feat": "Парний Подвиг"
   }
 }
