@@ -7,6 +7,7 @@ const CosmeticOverlay = preload("res://presentation/cosmetic_overlay.gd")
 var active_map_theme: String = ""
 var anim_time: float = 0.0
 var vfx_reduced: bool = false
+var high_contrast_path: bool = false
 
 func draw_world(canvas: CanvasItem, grass: Texture2D, cobble: Texture2D, props: Dictionary, sim: SimMatch = null, leak_flash: float = 0.0) -> void:
 	var map_key := sim.map_id if sim != null else "sunny_gutter"
@@ -243,6 +244,10 @@ func _draw_removable_obstacles(canvas: CanvasItem, props: Dictionary, sim: SimMa
 func _draw_polyline_path(canvas: CanvasItem, points: PackedVector2Array, cobble: Texture2D) -> void:
 	if points.size() < 2:
 		return
+	# High-contrast accessibility path outline when enabled
+	if high_contrast_path:
+		canvas.draw_polyline(points, Color(0.04, 0.04, 0.06, 0.96), 60.0, true)
+		canvas.draw_polyline(points, Color(1.0, 0.92, 0.20, 0.95), 50.0, true)
 	# Soft feathered grass-to-cobble transition ribbon
 	canvas.draw_polyline(points, Color(0.24, 0.22, 0.14, 0.24), 66.0, true)
 	canvas.draw_polyline(points, Color(0.36, 0.27, 0.17, 0.72), 54.0, true)

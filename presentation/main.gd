@@ -16,6 +16,7 @@ const WorldDraw = preload("res://presentation/world_draw.gd")
 const ActorDraw = preload("res://presentation/actor_draw.gd")
 const CombatVfx = preload("res://presentation/vfx.gd")
 const PresentationAudio = preload("res://presentation/audio.gd")
+const PresentationAccessibility = preload("res://presentation/accessibility.gd")
 const ClowderLocalization = preload("res://presentation/localization.gd")
 const SimSaveManager = preload("res://sim/save_manager.gd")
 const AlmanacModal = preload("res://presentation/almanac_modal.gd")
@@ -374,8 +375,9 @@ func _load_sheet_or_static(stem: String, sheet_suffix: String = "_sheet") -> Tex
 func _get_text_scale_factor() -> float:
 	if save_mgr == null:
 		return 1.0
-	var pct := int(save_mgr.data.get("settings", {}).get("text_scale", 100))
-	return clampf(float(pct) / 100.0, 1.0, 1.5)
+	var s: Dictionary = save_mgr.data.get("settings", {})
+	var pct := int(s.get("ui_scale", s.get("text_scale", 100)))
+	return PresentationAccessibility.ui_scale_factor(pct)
 
 func _apply_wood_theme() -> void:
 	var scale_factor := _get_text_scale_factor()
@@ -1966,12 +1968,19 @@ func _apply_comfort_settings() -> void:
 	if save_mgr == null:
 		return
 	var s: Dictionary = save_mgr.data.get("settings", {})
+	var rf := bool(s.get("reduce_flashing", s.get("vfx_reduced", false)))
 	if combat_vfx != null:
-		combat_vfx.reduced = bool(s.get("vfx_reduced", false))
+		combat_vfx.reduced = rf
+	if actor_drawer != null:
+		actor_drawer.reduce_flashing = rf
+		actor_drawer.colorblind_mode = PresentationAccessibility.normalize_colorblind_mode(str(s.get("colorblind_mode", "none")))
 	if world_drawer != null:
-		world_drawer.vfx_reduced = bool(s.get("vfx_reduced", false))
+		world_drawer.vfx_reduced = rf
+		world_drawer.high_contrast_path = bool(s.get("high_contrast_path", false))
+	if combat_vfx != null:
 		var shake := str(s.get("screen_shake", "low")).to_lower()
 		combat_vfx.shake_mode = 0 if shake == "off" else (2 if shake == "full" else 1)
+	PresentationAccessibility.apply_keybindings(s.get("keybindings", {}))
 	if presentation_audio != null:
 		presentation_audio.apply_settings(s)
 
@@ -2400,8 +2409,10 @@ func _input(event: InputEvent) -> void:
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 			_handle_left_click(event.position)
-	elif event is InputEventKey and event.pressed:
-		if event.keycode == KEY_SPACE:
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if settings_modal != null and settings_modal.visible and settings_modal.is_listening_for_keybind():
+			return
+		if event.is_action_pressed("clowder_start_wave") or event.keycode == KEY_SPACE:
 			auto_start_timer = -1.0
 			_on_start_round_pressed()
 		elif event.keycode == KEY_P:
@@ -2414,24 +2425,37 @@ func _input(event: InputEvent) -> void:
 				_toggle_pause()
 		elif event.keycode == KEY_HOME:
 			_restore_balcony_view()
-		elif event.keycode == KEY_1:
+		elif event.is_action_pressed("clowder_speed_1"):
 			if feat_modal.visible:
 				_pick_feat_card(0)
 			else:
 				_set_speed(1)
-		elif event.keycode == KEY_2:
+		elif event.is_action_pressed("clowder_speed_2"):
 			if feat_modal.visible:
 				_pick_feat_card(1)
 			else:
 				_set_speed(2)
-		elif event.keycode == KEY_3:
+		elif event.is_action_pressed("clowder_speed_3"):
 			if feat_modal.visible:
 				_pick_feat_card(2)
 			else:
 				_set_speed(3)
-		elif event.keycode == KEY_Q:
+		elif event.is_action_pressed("clowder_cat_1"):
+			_on_dock_button_pressed("pip", false)
+		elif event.is_action_pressed("clowder_cat_2"):
+			_on_dock_button_pressed("nibs", false)
+		elif event.is_action_pressed("clowder_cat_3"):
+			_on_dock_button_pressed("pudding", false)
+		elif event.is_action_pressed("clowder_cat_4"):
+			_on_dock_button_pressed("biscuit", false)
+		elif event.is_action_pressed("clowder_upgrade"):
+			if selected_tower != null:
+				_upgrade_selected("A")
+		elif event.is_action_pressed("clowder_sell"):
+			_on_sell_selected()
+		elif event.is_action_pressed("clowder_hero_1"):
 			_trigger_hero_ability(1)
-		elif event.keycode == KEY_E:
+		elif event.is_action_pressed("clowder_hero_2"):
 			_trigger_hero_ability(2)
 
 func _handle_left_click(screen_pos: Vector2) -> void:

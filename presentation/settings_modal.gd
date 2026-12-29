@@ -3,6 +3,7 @@ class_name SettingsModal
 extends PanelContainer
 
 const SimSaveManager = preload("res://sim/save_manager.gd")
+const PresentationAccessibility = preload("res://presentation/accessibility.gd")
 
 signal closed
 signal settings_changed
@@ -13,6 +14,10 @@ var auto_start_check: CheckBox
 var shake_btn: OptionButton
 var flash_check: CheckBox
 var text_scale_btn: OptionButton
+var colorblind_btn: OptionButton
+var high_contrast_check: CheckBox
+var keybind_buttons: Dictionary = {}
+var listening_action: String = ""
 var audio_slider: HSlider
 var music_slider: HSlider
 var sfx_slider: HSlider
@@ -160,11 +165,95 @@ func _build_ui() -> void:
 
 	text_scale_btn = OptionButton.new()
 	text_scale_btn.custom_minimum_size = Vector2(160, 36)
-	text_scale_btn.add_item("100% (Default)", 0)
-	text_scale_btn.add_item("125%", 1)
-	text_scale_btn.add_item("150%", 2)
+	text_scale_btn.add_item("80%", 80)
+	text_scale_btn.add_item("90%", 90)
+	text_scale_btn.add_item("100% (Default)", 100)
+	text_scale_btn.add_item("115%", 115)
+	text_scale_btn.add_item("125%", 125)
+	text_scale_btn.add_item("140%", 140)
+	text_scale_btn.add_item("150%", 150)
 	text_scale_btn.item_selected.connect(_on_setting_changed)
 	text_hbox.add_child(text_scale_btn)
+
+
+	# 3b. Colorblind Palette Mode
+	var cb_hbox := HBoxContainer.new()
+	root_vbox.add_child(cb_hbox)
+	var cb_lbl := Label.new()
+	cb_lbl.text = "Colorblind Palette & Immunity Patterns:"
+	cb_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cb_hbox.add_child(cb_lbl)
+
+	colorblind_btn = OptionButton.new()
+	colorblind_btn.custom_minimum_size = Vector2(180, 36)
+	colorblind_btn.add_item("Off (Default)", 0)
+	colorblind_btn.add_item("Deuteranopia", 1)
+	colorblind_btn.add_item("Protanopia", 2)
+	colorblind_btn.add_item("Tritanopia", 3)
+	colorblind_btn.item_selected.connect(_on_setting_changed)
+	cb_hbox.add_child(colorblind_btn)
+
+	# 3c. High-Contrast Path Outline
+	var hc_hbox := HBoxContainer.new()
+	root_vbox.add_child(hc_hbox)
+	var hc_lbl := Label.new()
+	hc_lbl.text = "High-Contrast Path Outline:"
+	hc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hc_hbox.add_child(hc_lbl)
+
+	high_contrast_check = CheckBox.new()
+	high_contrast_check.text = "Enabled"
+	high_contrast_check.toggled.connect(_on_setting_changed)
+	hc_hbox.add_child(high_contrast_check)
+
+	# 3d. Key Rebinding
+	var kb_hdr_row := HBoxContainer.new()
+	root_vbox.add_child(kb_hdr_row)
+	var kb_hdr := Label.new()
+	kb_hdr.text = "Hotkey Rebinding (click a button, then press a key):"
+	kb_hdr.add_theme_font_size_override("font_size", 13)
+	kb_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	kb_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kb_hdr_row.add_child(kb_hdr)
+
+	var kb_reset_btn := Button.new()
+	kb_reset_btn.text = "Reset Keys"
+	kb_reset_btn.pressed.connect(_on_reset_keybindings)
+	kb_hdr_row.add_child(kb_reset_btn)
+
+	var kb_grid := GridContainer.new()
+	kb_grid.columns = 2
+	kb_grid.add_theme_constant_override("h_separation", 12)
+	kb_grid.add_theme_constant_override("v_separation", 6)
+	root_vbox.add_child(kb_grid)
+
+	var kb_labels := {
+		"clowder_start_wave": "Start Wave",
+		"clowder_speed_1": "Speed 1x",
+		"clowder_speed_2": "Speed 2x",
+		"clowder_speed_3": "Speed 3x",
+		"clowder_cat_1": "Cat Slot 1",
+		"clowder_cat_2": "Cat Slot 2",
+		"clowder_cat_3": "Cat Slot 3",
+		"clowder_cat_4": "Cat Slot 4",
+		"clowder_upgrade": "Upgrade Cat",
+		"clowder_sell": "Sell Cat",
+		"clowder_hero_1": "Hero Ability 1",
+		"clowder_hero_2": "Hero Ability 2"
+	}
+	for act in PresentationAccessibility.ACTION_ORDER:
+		var cell_row := HBoxContainer.new()
+		cell_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var albl := Label.new()
+		albl.text = str(kb_labels.get(act, act))
+		albl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell_row.add_child(albl)
+		var abtn := Button.new()
+		abtn.custom_minimum_size = Vector2(105, 30)
+		abtn.pressed.connect(func(): _begin_rebind(act))
+		cell_row.add_child(abtn)
+		kb_grid.add_child(cell_row)
+		keybind_buttons[act] = abtn
 
 	root_vbox.add_child(HSeparator.new())
 
@@ -279,12 +368,20 @@ func _load_current_settings() -> void:
 		"low": shake_btn.selected = 1
 		"full": shake_btn.selected = 2
 
-	flash_check.button_pressed = bool(s.get("vfx_reduced", false))
+	flash_check.button_pressed = bool(s.get("reduce_flashing", s.get("vfx_reduced", false)))
 
-	match int(s.get("text_scale", 100)):
-		100: text_scale_btn.selected = 0
-		125: text_scale_btn.selected = 1
-		150: text_scale_btn.selected = 2
+	var ui_pct := PresentationAccessibility.clamp_ui_scale(int(s.get("ui_scale", s.get("text_scale", 100))))
+	var best_idx := 2
+	for i in range(text_scale_btn.item_count):
+		if text_scale_btn.get_item_id(i) == ui_pct:
+			best_idx = i
+			break
+	text_scale_btn.selected = best_idx
+
+	var cbm := PresentationAccessibility.normalize_colorblind_mode(str(s.get("colorblind_mode", "none")))
+	colorblind_btn.selected = PresentationAccessibility.VALID_COLORBLIND_MODES.find(cbm)
+	high_contrast_check.button_pressed = bool(s.get("high_contrast_path", false))
+	_refresh_keybind_buttons()
 
 	audio_slider.value = float(s.get("audio_master_volume", s.get("audio_volume", 0.8)))
 	music_slider.value = float(s.get("audio_music_volume", 0.65))
@@ -308,9 +405,13 @@ func _on_setting_changed(_val = null) -> void:
 	s["screen_shake"] = shake_options[shake_btn.selected]
 
 	s["vfx_reduced"] = flash_check.button_pressed
+	s["reduce_flashing"] = flash_check.button_pressed
 
-	var scale_options = [100, 125, 150]
-	s["text_scale"] = scale_options[text_scale_btn.selected]
+	var chosen_scale := text_scale_btn.get_item_id(text_scale_btn.selected)
+	s["ui_scale"] = PresentationAccessibility.clamp_ui_scale(chosen_scale)
+	s["text_scale"] = s["ui_scale"]
+	s["colorblind_mode"] = PresentationAccessibility.VALID_COLORBLIND_MODES[clampi(colorblind_btn.selected, 0, 3)]
+	s["high_contrast_path"] = high_contrast_check.button_pressed
 
 	s["audio_master_volume"] = audio_slider.value
 	s["audio_volume"] = audio_slider.value
@@ -325,3 +426,51 @@ func _on_setting_changed(_val = null) -> void:
 	save_mgr.data["settings"] = s
 	save_mgr.save_profile()
 	settings_changed.emit()
+
+func is_listening_for_keybind() -> bool:
+	return not listening_action.is_empty()
+
+func _begin_rebind(action: String) -> void:
+	listening_action = action
+	_refresh_keybind_buttons()
+
+func _on_reset_keybindings() -> void:
+	if save_mgr == null:
+		return
+	listening_action = ""
+	var defaults := PresentationAccessibility.default_keybindings()
+	PresentationAccessibility.apply_keybindings(defaults)
+	save_mgr.data["settings"]["keybindings"] = defaults
+	save_mgr.save_profile()
+	_refresh_keybind_buttons()
+	settings_changed.emit()
+
+func _refresh_keybind_buttons() -> void:
+	if save_mgr == null:
+		return
+	var saved_kb: Dictionary = save_mgr.data.get("settings", {}).get("keybindings", {})
+	var merged := PresentationAccessibility.merge_keybindings(saved_kb)
+	for act in keybind_buttons.keys():
+		var btn: Button = keybind_buttons[act]
+		if act == listening_action:
+			btn.text = "Press key..."
+		else:
+			btn.text = PresentationAccessibility.keycode_label(int(merged.get(act, 0)))
+
+func _input(event: InputEvent) -> void:
+	if not visible or listening_action.is_empty():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			listening_action = ""
+			_refresh_keybind_buttons()
+			get_viewport().set_input_as_handled()
+			return
+		var saved_kb: Dictionary = save_mgr.data.get("settings", {}).get("keybindings", {})
+		var updated := PresentationAccessibility.rebind_action(saved_kb, listening_action, event.keycode)
+		save_mgr.data["settings"]["keybindings"] = updated
+		save_mgr.save_profile()
+		listening_action = ""
+		_refresh_keybind_buttons()
+		settings_changed.emit()
+		get_viewport().set_input_as_handled()

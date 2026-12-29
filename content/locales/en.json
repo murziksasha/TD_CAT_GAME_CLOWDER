@@ -169,5 +169,16 @@
   "settings.master_volume": "Master Volume",
   "settings.music_volume": "Music Volume",
   "settings.sfx_volume": "SFX Volume",
-  "settings.mute": "Mute"
+  "settings.mute": "Mute",
+  "settings.colorblind_mode": "Colorblind Palette & Immunity Patterns",
+  "settings.colorblind_none": "Off (Default)",
+  "settings.colorblind_deuteranopia": "Deuteranopia",
+  "settings.colorblind_protanopia": "Protanopia",
+  "settings.colorblind_tritanopia": "Tritanopia",
+  "settings.ui_scale": "UI Scale (80-150%)",
+  "settings.high_contrast_path": "High-Contrast Path Outline",
+  "settings.reduce_flashing": "Reduce Flashing & Hit Flashes",
+  "settings.keybindings": "Hotkey Rebinding",
+  "settings.reset_keys": "Reset Keys",
+  "settings.press_key": "Press key..."
 }

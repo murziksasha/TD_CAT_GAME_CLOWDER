@@ -169,5 +169,16 @@
   "settings.master_volume": "Загальна гучність",
   "settings.music_volume": "Гучність музики",
   "settings.sfx_volume": "Гучність ефектів",
-  "settings.mute": "Вимкнути"
+  "settings.mute": "Вимкнути",
+  "settings.colorblind_mode": "Палітра для дальтонізму та знаки імунітету",
+  "settings.colorblind_none": "Вимкнено (стандарт)",
+  "settings.colorblind_deuteranopia": "Дейтеранопія",
+  "settings.colorblind_protanopia": "Протанопія",
+  "settings.colorblind_tritanopia": "Тританопія",
+  "settings.ui_scale": "Масштаб інтерфейсу (80-150%)",
+  "settings.high_contrast_path": "Контрастний контур стежки",
+  "settings.reduce_flashing": "Зменшити спалахи та миготіння",
+  "settings.keybindings": "Призначення клавіш",
+  "settings.reset_keys": "Скинути клавіші",
+  "settings.press_key": "Натисніть клавішу..."
 }
