@@ -184,8 +184,10 @@ jobs:
           mv /tmp/templates_unzipped/templates/* ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable/
           rm -rf /tmp/templates.tpz /tmp/templates_unzipped
 
-      - name: Configure Godot Android editor settings
+      - name: Import project and configure Godot Android editor settings
         run: |
+          export PATH="/tmp/godot-bin:$PATH"
+          godot --headless --path . --import --quit
           mkdir -p ~/.config/godot
           cat > ~/.config/godot/editor_settings-4.4.tres <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -198,10 +200,9 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Import and export Android arm64 Debug APK
+      - name: Export Android arm64 Debug APK
         run: |
           export PATH="/tmp/godot-bin:$PATH"
-          godot --headless --path . --import --quit
           mkdir -p export/android
           godot --headless --path . --export-debug "Android" export/android/ClowderAlleySiege-debug.apk
           ls -lh export/android/
