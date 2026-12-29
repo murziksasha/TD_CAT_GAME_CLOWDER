@@ -1,0 +1,148 @@
+{
+  "id": "glassfoot_bridge",
+  "name": "Glassfoot Bridge",
+  "map_revision": 2,
+  "ward": "glassfoot",
+  "band": "I",
+  "difficulty": "intermediate",
+  "shape": "two_routes",
+  "path_width": 40,
+  "path_length": 1100.0,
+  "family": "redesigned",
+  "lesson": "Two routes share the alley. The pond sits between them, and the perches stay off both ribbons.",
+  "paths": [
+    {
+      "id": "glass_bridge",
+      "points": [
+        {
+          "x": 80,
+          "y": 180
+        },
+        {
+          "x": 640,
+          "y": 180
+        },
+        {
+          "x": 640,
+          "y": 400
+        },
+        {
+          "x": 320,
+          "y": 400
+        }
+      ]
+    },
+    {
+      "id": "glass_bank",
+      "points": [
+        {
+          "x": 80,
+          "y": 560
+        },
+        {
+          "x": 900,
+          "y": 560
+        },
+        {
+          "x": 900,
+          "y": 470
+        },
+        {
+          "x": 140,
+          "y": 470
+        }
+      ]
+    }
+  ],
+  "placement_zones": {
+    "land": [
+      {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
+      }
+    ],
+    "water": [
+      {
+        "x": 960,
+        "y": 340,
+        "radius": 72
+      }
+    ],
+    "perches": [
+      {
+        "x": 400,
+        "y": 290,
+        "radius": 26
+      },
+      {
+        "x": 800,
+        "y": 300,
+        "radius": 26
+      }
+    ]
+  },
+  "sight_blockers": [],
+  "obstacles": [
+    {
+      "id": "glassfoot_bridge_small",
+      "base": {
+        "x": 200,
+        "y": 250,
+        "width": 48,
+        "height": 36
+      },
+      "style": "crates",
+      "cost": 50
+    },
+    {
+      "id": "glassfoot_bridge_medium",
+      "base": {
+        "x": 160,
+        "y": 70,
+        "width": 60,
+        "height": 40
+      },
+      "style": "baskets",
+      "cost": 100
+    },
+    {
+      "id": "glassfoot_bridge_large",
+      "base": {
+        "x": 800,
+        "y": 240,
+        "width": 72,
+        "height": 48
+      },
+      "style": "debris",
+      "cost": 150
+    }
+  ],
+  "dressing": [
+    {
+      "id": "lantern",
+      "x": 400,
+      "y": 290,
+      "height": 76
+    },
+    {
+      "id": "stoop",
+      "x": 220,
+      "y": 300,
+      "height": 104
+    },
+    {
+      "id": "puddle",
+      "x": 800,
+      "y": 300,
+      "height": 86
+    },
+    {
+      "id": "hanging_wash",
+      "x": 500,
+      "y": 250,
+      "height": 108
+    }
+  ]
+}

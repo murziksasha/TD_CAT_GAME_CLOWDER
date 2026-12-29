@@ -12,6 +12,7 @@ const SimProjectile = preload("res://sim/projectile.gd")
 
 var tick_counter: int = 0
 var mode: int = SimConstants.GameMode.SUNNY
+var active_modifier: String = ""
 var map_id: String = "sunny_gutter"
 var map_revision: int = 1
 var path_length: float = 1200.0
@@ -96,7 +97,9 @@ func setup(
 	p_hero_blueprints: Dictionary,
 	p_round_data: Dictionary,
 	start_kibble_bonus: int = 0,
-	p_map_data: Dictionary = {}
+	p_map_data: Dictionary = {},
+	p_modifier_id: String = "",
+	p_modifier_rules: Dictionary = {}
 ) -> void:
 	mode = p_mode
 	mice_data = p_mice_data
@@ -112,9 +115,6 @@ func setup(
 	
 	random = RandomNumberGenerator.new()
 	random.seed = p_seed
-	
-	replay = SimReplay.new()
-	replay.setup(p_seed, map_id, mode, map_revision)
 	
 	economy = SimEconomy.new()
 	economy.setup(mode, start_kibble_bonus)
@@ -134,6 +134,13 @@ func setup(
 			max_rounds = 100
 	max_lives = lives
 	current_round = 0
+	active_modifier = ""
+	if p_modifier_id != "" and p_modifier_rules.has(p_modifier_id):
+		round_data = p_round_data.duplicate(true)
+		active_modifier = p_modifier_id
+		_apply_match_modifier(p_modifier_rules[p_modifier_id])
+	replay = SimReplay.new()
+	replay.setup(p_seed, map_id, mode, map_revision, active_modifier)
 
 func load_tricks_data(p_tricks_data: Dictionary) -> void:
 	tricks_data = p_tricks_data
@@ -141,6 +148,120 @@ func load_tricks_data(p_tricks_data: Dictionary) -> void:
 func configure_expansion_effects(effects: Dictionary) -> void:
 	expansion_effects = effects.duplicate(true)
 	economy.ruleset_pop_income_multiplier = 1.0 + float(expansion_effects.get("pop_kibble_percent", 0.0)) / 100.0
+
+func _apply_match_modifier(defn: Dictionary) -> void:
+	if defn.has("pop_income_multiplier"):
+		economy.ruleset_pop_income_multiplier = float(defn["pop_income_multiplier"])
+	var lives_floor := int(defn.get("lives_minimum", 1))
+	if defn.has("lives_multiplier") and lives > lives_floor:
+		lives = maxi(lives_floor, int(floor(float(lives) * float(defn["lives_multiplier"]))))
+		max_lives = lives
+	var rounds: Dictionary = round_data.get("rounds", {})
+	if defn.get("porcelain_early") is Dictionary:
+		_copy_porcelain_early(rounds, defn["porcelain_early"])
+	for entry in defn.get("rat_arrivals", []):
+		if entry is Dictionary:
+			_move_first_rat(rounds, str(entry.get("rat", "")), int(entry.get("round", 0)))
+	if defn.has("gnaw_every"):
+		_stamp_gnaw_cadence(rounds, int(defn["gnaw_every"]))
+	for extra in defn.get("extra_spawns", []):
+		if extra is Dictionary and extra.get("group") is Dictionary:
+			_append_spawn_group(rounds, int(extra.get("round", 0)), extra["group"])
+	round_data["rounds"] = rounds
+
+func _copy_porcelain_early(rounds: Dictionary, rule: Dictionary) -> void:
+	var coat := str(rule.get("coat", ""))
+	var source_key := str(int(rule.get("from_round", 0)))
+	var dest_key := str(int(rule.get("to_round", 0)))
+	var bonus_count := int(rule.get("bonus_on_source", 0))
+	if coat == "" or source_key == "0" or dest_key == "0":
+		return
+	var copied: Array = []
+	var template: Dictionary = {}
+	for group in rounds.get(source_key, []):
+		if not (group is Dictionary) or str(group.get("coat", "")) != coat:
+			continue
+		copied.append(group.duplicate(true))
+		if template.is_empty():
+			template = group.duplicate(true)
+	var dest: Array = []
+	if rounds.get(dest_key) is Array:
+		dest = rounds[dest_key].duplicate(true)
+	for group in copied:
+		dest.append(group)
+	rounds[dest_key] = dest
+	if bonus_count <= 0:
+		return
+	var bonus: Dictionary = template.duplicate(true) if not template.is_empty() else {"spacing": 1.2}
+	bonus["coat"] = coat
+	bonus["count"] = bonus_count
+	bonus.erase("gnaw")
+	bonus.erase("shadow")
+	bonus.erase("plated")
+	bonus.erase("rat")
+	var rewritten: Array = []
+	if rounds.get(source_key) is Array:
+		rewritten = rounds[source_key].duplicate(true)
+	rewritten.append(bonus)
+	rounds[source_key] = rewritten
+
+func _move_first_rat(rounds: Dictionary, rat_id: String, target_round: int) -> void:
+	if rat_id == "" or target_round <= 0:
+		return
+	var keys: Array = rounds.keys()
+	keys.sort_custom(func(a, b): return int(a) < int(b))
+	var source_round := -1
+	for key in keys:
+		for group in rounds[key]:
+			if group is Dictionary and str(group.get("rat", "")) == rat_id:
+				source_round = int(key)
+				break
+		if source_round >= 0:
+			break
+	if source_round <= target_round:
+		return
+	var source_key := str(source_round)
+	var kept: Array = []
+	var moved: Array = []
+	for group in rounds[source_key]:
+		if group is Dictionary and str(group.get("rat", "")) == rat_id:
+			moved.append(group.duplicate(true))
+		else:
+			kept.append(group)
+	rounds[source_key] = kept
+	var target_key := str(target_round)
+	var dest: Array = []
+	if rounds.get(target_key) is Array:
+		dest = rounds[target_key].duplicate(true)
+	for group in moved:
+		dest.append(group)
+	rounds[target_key] = dest
+
+func _stamp_gnaw_cadence(rounds: Dictionary, every: int) -> void:
+	if every <= 0:
+		return
+	for key in rounds.keys():
+		if int(key) <= 0 or int(key) % every != 0:
+			continue
+		var groups: Array = rounds[key]
+		for index in groups.size():
+			var group = groups[index]
+			if not (group is Dictionary) or bool(group.get("gnaw", false)):
+				continue
+			group["gnaw"] = true
+			groups[index] = group
+			break
+		rounds[key] = groups
+
+func _append_spawn_group(rounds: Dictionary, round_number: int, group: Dictionary) -> void:
+	if round_number <= 0 or group.is_empty():
+		return
+	var key := str(round_number)
+	var groups: Array = []
+	if rounds.get(key) is Array:
+		groups = rounds[key].duplicate(true)
+	groups.append(group.duplicate(true))
+	rounds[key] = groups
 
 func _init_default_sunny_path() -> void:
 	map_id = "sunny_gutter"

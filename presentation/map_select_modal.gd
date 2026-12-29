@@ -4,8 +4,9 @@ extends PanelContainer
 const SimConstants = preload("res://sim/constants.gd")
 const SimSaveManager = preload("res://sim/save_manager.gd")
 const WoodTheme = preload("res://presentation/wood_theme.gd")
+const ClowderLocalization = preload("res://presentation/localization.gd")
 
-signal map_mode_selected(map_id: String, mode: int)
+signal map_mode_selected(map_id: String, mode: int, modifier_id: String)
 signal closed
 
 const MEDAL_MODES := [
@@ -16,45 +17,83 @@ const MEDAL_MODES := [
 	{"key": "bare_paw", "label": "BP", "name": "Bare Paw", "col": Color(0.96, 0.92, 0.75)}
 ]
 
-const MAPS_CATALOG := [
-	{"id": "sunny_gutter", "name": "Sunny Gutter", "band": "B"},
-	{"id": "lantern_stoop", "name": "Lantern Stoop", "band": "B"},
-	{"id": "crabapple_bend", "name": "Crabapple Bend", "band": "B"},
-	{"id": "fishbone_straight", "name": "Fishbone Straight", "band": "B"},
-	{"id": "morning_arch", "name": "Morning Arch", "band": "B"},
-	{"id": "market_lane", "name": "Market Lane", "band": "B+"},
-	{"id": "stall_row", "name": "Stall Row", "band": "B+"},
-	{"id": "puddle_court", "name": "Puddle Court", "band": "B+"},
-	{"id": "sack_corner", "name": "Sack Corner", "band": "B+"},
-	{"id": "herring_square", "name": "Herring Square", "band": "B+"},
-	{"id": "fig_and_twine", "name": "Fig & Twine", "band": "B+"},
-	{"id": "spice_arcade", "name": "Spice Arcade", "band": "B+"},
-	{"id": "twin_gutters", "name": "Twin Gutters", "band": "I"},
-	{"id": "welcome_bridge", "name": "Welcome Bridge", "band": "I"},
-	{"id": "chimney_step", "name": "Chimney Step", "band": "I"},
-	{"id": "basket_bridge", "name": "Basket Bridge", "band": "I"},
-	{"id": "rooftop_crossing", "name": "Rooftop Crossing", "band": "I"},
-	{"id": "copper_scale", "name": "Copper Scale", "band": "I"},
-	{"id": "canopy_cross", "name": "Canopy Cross", "band": "I"},
-	{"id": "weigh_house", "name": "Weigh House", "band": "I"},
-	{"id": "two_purse_lane", "name": "Two-Purse Lane", "band": "A"},
-	{"id": "fishmarket_maze", "name": "Fishmarket Maze", "band": "A"},
-	{"id": "canal_night", "name": "Canal Night", "band": "A"},
-	{"id": "night_onion", "name": "Night Onion", "band": "A"},
-	{"id": "grand_bazaar", "name": "Grand Bazaar", "band": "A"},
-	{"id": "the_warren", "name": "The Warren", "band": "E"}
-]
+const MODIFIER_COLORS := {
+	"alternate_warrens": Color(0.62, 0.78, 0.45),
+	"full_nets": Color(0.95, 0.62, 0.28),
+	"short_leash": Color(0.72, 0.55, 0.86)
+}
 
 var save_mgr: SimSaveManager
+var localization: ClowderLocalization
 var selected_mode: int = SimConstants.GameMode.SUNNY
+var selected_modifier: String = ""
 var mode_buttons: Dictionary = {}
+var modifier_buttons: Dictionary = {}
+var modifier_catalog: Dictionary = {}
 var cards_grid: GridContainer
 var title_lbl: Label
 
-func setup(p_save_mgr: SimSaveManager) -> void:
+func setup(p_save_mgr: SimSaveManager, p_localization: ClowderLocalization = null) -> void:
 	save_mgr = p_save_mgr
+	localization = p_localization
+	modifier_catalog = _load_modifiers()
 	_build_ui()
 	refresh()
+
+func _load_modifiers() -> Dictionary:
+	var file := FileAccess.open("res://content/modifiers.json", FileAccess.READ)
+	if file == null:
+		return {}
+	var parsed = JSON.parse_string(file.get_as_text())
+	return parsed if parsed is Dictionary else {}
+
+func _tx(key: String, fallback: String) -> String:
+	if localization != null:
+		return localization.text(key, fallback)
+	return fallback
+
+func _band_rank(band: String) -> int:
+	match band:
+		"B":
+			return 0
+		"B+":
+			return 1
+		"I":
+			return 2
+		"A":
+			return 3
+		"E":
+			return 4
+		_:
+			return 9
+
+func _maps_from_disk() -> Array:
+	var maps: Array = []
+	var dir := DirAccess.open("res://content/maps")
+	if dir == null:
+		return maps
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.ends_with(".json"):
+			var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://content/maps/%s" % file_name))
+			if parsed is Dictionary:
+				var map_id := str(parsed.get("id", file_name.trim_suffix(".json")))
+				var band := str(parsed.get("band", "B"))
+				maps.append({
+					"id": map_id,
+					"name": _tx("map.%s" % map_id, str(parsed.get("name", map_id))),
+					"band": band,
+					"sort": _band_rank(band),
+				})
+		file_name = dir.get_next()
+	dir.list_dir_end()
+	maps.sort_custom(func(a, b):
+		if int(a["sort"]) == int(b["sort"]):
+			return str(a["id"]) < str(b["id"])
+		return int(a["sort"]) < int(b["sort"])
+	)
+	return maps
 
 func _build_ui() -> void:
 	custom_minimum_size = Vector2(960, 580)
@@ -115,6 +154,32 @@ func _build_ui() -> void:
 		mode_hbox.add_child(mb)
 		mode_buttons[int(m["id"])] = mb
 
+	var modifier_hbox := HBoxContainer.new()
+	modifier_hbox.add_theme_constant_override("separation", 6)
+	root_vbox.add_child(modifier_hbox)
+	var modifier_lbl := Label.new()
+	modifier_lbl.text = "Modifier:"
+	modifier_lbl.add_theme_font_size_override("font_size", 14)
+	modifier_hbox.add_child(modifier_lbl)
+	var off_btn := Button.new()
+	off_btn.custom_minimum_size = Vector2(72, 32)
+	off_btn.pressed.connect(func():
+		selected_modifier = ""
+		_refresh_modifier_buttons()
+	)
+	modifier_hbox.add_child(off_btn)
+	modifier_buttons[""] = off_btn
+	for modifier_id in modifier_catalog.keys():
+		var rule: Dictionary = modifier_catalog[modifier_id]
+		var mb_mod := Button.new()
+		mb_mod.custom_minimum_size = Vector2(120, 32)
+		mb_mod.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mb_mod.set_meta("modifier_id", str(modifier_id))
+		mb_mod.pressed.connect(_on_modifier_pressed.bind(mb_mod))
+		modifier_hbox.add_child(mb_mod)
+		modifier_buttons[str(modifier_id)] = mb_mod
+	_refresh_modifier_buttons()
+
 	root_vbox.add_child(HSeparator.new())
 
 	var scroll := ScrollContainer.new()
@@ -140,14 +205,45 @@ func _refresh_mode_buttons() -> void:
 		))
 		b.add_theme_color_override("font_color", Color(1.0, 0.92, 0.48) if active else Color(0.88, 0.82, 0.72))
 
+func _on_modifier_pressed(button: Button) -> void:
+	selected_modifier = str(button.get_meta("modifier_id", ""))
+	_refresh_modifier_buttons()
+
+func _on_play_pressed(map_id: String) -> void:
+	visible = false
+	var chosen := "" if selected_mode >= 5 else selected_modifier
+	map_mode_selected.emit(map_id, selected_mode, chosen)
+
+func _refresh_modifier_buttons() -> void:
+	for modifier_id in modifier_buttons.keys():
+		var button: Button = modifier_buttons[modifier_id]
+		var active := str(modifier_id) == selected_modifier
+		button.add_theme_stylebox_override("normal", WoodTheme.button_style(
+			Color(1.0, 0.88, 0.42) if active else Color(0.75, 0.56, 0.25),
+			Color(0.56, 0.34, 0.14) if active else Color(0.28, 0.16, 0.08)
+		))
+		button.add_theme_color_override("font_color", Color(1.0, 0.92, 0.48) if active else Color(0.88, 0.82, 0.72))
+		if str(modifier_id) == "":
+			button.text = _tx("modifier.off", "Off")
+			button.tooltip_text = ""
+		else:
+			var rule: Dictionary = modifier_catalog.get(modifier_id, {})
+			button.text = _tx(str(rule.get("locale_key", "")), str(modifier_id))
+			button.tooltip_text = _tx(str(rule.get("rule_locale_key", "")), "")
+
+func refresh_language() -> void:
+	_refresh_modifier_buttons()
+	refresh()
+
 func refresh() -> void:
 	if cards_grid == null:
 		return
 	for child in cards_grid.get_children():
-		child.queue_free()
+		cards_grid.remove_child(child)
+		child.free()
 
 	var medals_all: Dictionary = save_mgr.data.get("medals", {}) if save_mgr != null else {}
-	for m in MAPS_CATALOG:
+	for m in _maps_from_disk():
 		var map_id: String = m["id"]
 		var map_medals: Dictionary = medals_all.get(map_id, {})
 		var card := PanelContainer.new()
@@ -189,11 +285,20 @@ func refresh() -> void:
 			pip.tooltip_text = "%s: %s" % [md["name"], "Earned" if earned else "Unearned"]
 			medal_row.add_child(pip)
 
+		for modifier_id in modifier_catalog.keys():
+			var earned_mod := bool(map_medals.get(modifier_id, false))
+			var mod_pip := Label.new()
+			mod_pip.text = "●" if earned_mod else "○"
+			mod_pip.add_theme_font_size_override("font_size", 14)
+			var mod_col: Color = MODIFIER_COLORS.get(modifier_id, Color(0.86, 0.76, 0.55))
+			mod_pip.add_theme_color_override("font_color", mod_col if earned_mod else Color(0.45, 0.38, 0.32))
+			var rule: Dictionary = modifier_catalog.get(modifier_id, {})
+			var mod_name := _tx(str(rule.get("locale_key", "")), str(modifier_id))
+			mod_pip.tooltip_text = "%s: %s" % [mod_name, _tx("modifier.earned", "Earned") if earned_mod else _tx("modifier.unearned", "Unearned")]
+			medal_row.add_child(mod_pip)
+
 		var play_btn := Button.new()
 		play_btn.text = "Play"
 		play_btn.custom_minimum_size = Vector2(0, 28)
-		play_btn.pressed.connect(func():
-			visible = false
-			map_mode_selected.emit(map_id, selected_mode)
-		)
+		play_btn.pressed.connect(_on_play_pressed.bind(map_id))
 		cv.add_child(play_btn)

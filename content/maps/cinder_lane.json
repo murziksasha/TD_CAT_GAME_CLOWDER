@@ -1,0 +1,117 @@
+{
+  "id": "cinder_lane",
+  "name": "Cinder Lane",
+  "map_revision": 2,
+  "ward": "ashcourt",
+  "band": "B",
+  "difficulty": "beginner",
+  "shape": "one_bend",
+  "path_width": 40,
+  "path_length": 1200.0,
+  "family": "redesigned",
+  "lesson": "One bend leaves a wide yard. Build on the open side of the ribbon.",
+  "paths": [
+    {
+      "id": "cinder_bend",
+      "points": [
+        {
+          "x": 80,
+          "y": 160
+        },
+        {
+          "x": 780,
+          "y": 160
+        },
+        {
+          "x": 780,
+          "y": 660
+        }
+      ]
+    }
+  ],
+  "placement_zones": {
+    "land": [
+      {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
+      }
+    ],
+    "water": [],
+    "perches": [
+      {
+        "x": 400,
+        "y": 320,
+        "radius": 28
+      },
+      {
+        "x": 560,
+        "y": 480,
+        "radius": 28
+      }
+    ]
+  },
+  "sight_blockers": [],
+  "obstacles": [
+    {
+      "id": "cinder_lane_small",
+      "base": {
+        "x": 180,
+        "y": 400,
+        "width": 52,
+        "height": 40
+      },
+      "style": "crates",
+      "cost": 50
+    },
+    {
+      "id": "cinder_lane_medium",
+      "base": {
+        "x": 360,
+        "y": 500,
+        "width": 68,
+        "height": 48
+      },
+      "style": "baskets",
+      "cost": 100
+    },
+    {
+      "id": "cinder_lane_large",
+      "base": {
+        "x": 160,
+        "y": 560,
+        "width": 80,
+        "height": 52
+      },
+      "style": "debris",
+      "cost": 150
+    }
+  ],
+  "dressing": [
+    {
+      "id": "stoop",
+      "x": 240,
+      "y": 320,
+      "height": 104
+    },
+    {
+      "id": "lantern",
+      "x": 480,
+      "y": 300,
+      "height": 76
+    },
+    {
+      "id": "awning",
+      "x": 320,
+      "y": 500,
+      "height": 106
+    },
+    {
+      "id": "crate_stack",
+      "x": 200,
+      "y": 480,
+      "height": 98
+    }
+  ]
+}

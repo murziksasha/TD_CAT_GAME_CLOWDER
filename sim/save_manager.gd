@@ -26,6 +26,18 @@ var data: Dictionary = {}
 func _init() -> void:
 	data = get_default_profile()
 
+func _blank_map_medals() -> Dictionary:
+	return {
+		"sunny": false,
+		"alley": false,
+		"night": false,
+		"last_whisker": false,
+		"bare_paw": false,
+		"alternate_warrens": false,
+		"full_nets": false,
+		"short_leash": false
+	}
+
 func get_default_profile() -> Dictionary:
 	return {
 		"account": {
@@ -52,16 +64,7 @@ func get_default_profile() -> Dictionary:
 		},
 		"mastery_rank10_claimed": {},
 		"medals": {
-			"sunny_gutter": {
-				"sunny": false,
-				"alley": false,
-				"night": false,
-				"last_whisker": false,
-				"bare_paw": false,
-				"alternate_warrens": false,
-				"full_nets": false,
-				"short_leash": false
-			}
+			"sunny_gutter": _blank_map_medals()
 		},
 		"unlocked_cats": ["pip", "nibs"],
 		"unlocked_heroes": ["mittens"],
@@ -447,7 +450,8 @@ func record_match_completion(
 	is_victory: bool,
 	fielded_cat_damages: Dictionary,
 	levels_data: Dictionary,
-	freeplay_rounds: int = 0
+	freeplay_rounds: int = 0,
+	modifier_id: String = ""
 ) -> Dictionary:
 	var mode_keys = ["sunny", "alley", "night", "last_whisker", "bare_paw"]
 	var mode_str = mode_keys[clampi(mode_idx, 0, mode_keys.size() - 1)]
@@ -491,10 +495,9 @@ func record_match_completion(
 
 	if is_victory:
 		if not data["medals"].has(map_id):
-			data["medals"][map_id] = {
-				"sunny": false, "alley": false, "night": false,
-				"last_whisker": false, "bare_paw": false
-			}
+			data["medals"][map_id] = _blank_map_medals()
+		if modifier_id != "":
+			data["medals"][map_id][modifier_id] = true
 
 		if is_first_clear:
 			data["medals"][map_id][mode_str] = true

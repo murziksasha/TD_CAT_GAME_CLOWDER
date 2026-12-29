@@ -4,7 +4,7 @@ extends RefCounted
 const CAT_COLORS := {
 	"pip": Color("e67d22"), "nibs": Color("343c47"), "pudding": Color("d9ecf7"),
 	"biscuit": Color("d0692c"), "sable": Color("252b31"), "nim": Color("9a55b5"),
-	"goldie": Color("f2a23a"), "miso": Color("94705d"), "bub": Color("6f9f4d"), "mittens": Color("5c6b7d"),
+	"goldie": Color("f2a23a"), "miso": Color("94705d"), "marlow": Color("3d8f9c"), "bub": Color("6f9f4d"), "mittens": Color("5c6b7d"),
 	"duchess": Color("9b59b6"), "baron": Color("c0392b"), "pebble": Color("27ae60")
 }
 const COAT_COLORS := {
@@ -150,6 +150,12 @@ func _draw_between_round_comedy(canvas: CanvasItem, tower) -> void:
 				var cup_p: Vector2 = tower.position + Vector2(10, -10)
 				canvas.draw_circle(cup_p, 3.0, Color(0.95, 0.92, 0.85))
 				canvas.draw_arc(cup_p, 4.0, 0, PI, 6, Color(1, 1, 1, 0.7), 1.5)
+		"marlow":
+			# Checks the tide collar, then flicks a drop off the harpoon
+			if phase >= 1.2 and phase <= 3.6:
+				var drop: Vector2 = tower.position + Vector2(16, -8.0 + sin(time * 5.0) * 2.0)
+				canvas.draw_circle(drop, 2.2, Color(0.45, 0.75, 0.88, 0.85))
+				canvas.draw_arc(drop + Vector2(0, 5), 3.5, 0, PI, 6, Color(0.55, 0.82, 0.9, 0.7), 1.2)
 		"bub":
 			if phase >= 1.4 and phase <= 3.8:
 				var bubble_p: Vector2 = tower.position + Vector2(12 + sin(time * 5.0) * 2.0, -18 - fmod(time * 8.0, 10.0))

@@ -1,0 +1,125 @@
+{
+  "id": "moth_market",
+  "name": "Moth Market",
+  "map_revision": 2,
+  "ward": "mothlight",
+  "band": "B+",
+  "difficulty": "beginner_plus",
+  "shape": "hairpin",
+  "path_width": 40,
+  "path_length": 1250.0,
+  "family": "redesigned",
+  "lesson": "The trail folds back on itself. The stall sits in the pocket, off the ribbon.",
+  "paths": [
+    {
+      "id": "moth_hairpin",
+      "points": [
+        {
+          "x": 100,
+          "y": 160
+        },
+        {
+          "x": 560,
+          "y": 160
+        },
+        {
+          "x": 560,
+          "y": 400
+        },
+        {
+          "x": 200,
+          "y": 400
+        },
+        {
+          "x": 200,
+          "y": 590
+        }
+      ]
+    }
+  ],
+  "placement_zones": {
+    "land": [
+      {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
+      }
+    ],
+    "water": [],
+    "perches": [
+      {
+        "x": 380,
+        "y": 280,
+        "radius": 26
+      },
+      {
+        "x": 760,
+        "y": 240,
+        "radius": 26
+      }
+    ]
+  },
+  "sight_blockers": [],
+  "obstacles": [
+    {
+      "id": "moth_market_small",
+      "base": {
+        "x": 980,
+        "y": 180,
+        "width": 52,
+        "height": 40
+      },
+      "style": "crates",
+      "cost": 50
+    },
+    {
+      "id": "moth_market_medium",
+      "base": {
+        "x": 860,
+        "y": 430,
+        "width": 64,
+        "height": 48
+      },
+      "style": "baskets",
+      "cost": 100
+    },
+    {
+      "id": "moth_market_large",
+      "base": {
+        "x": 760,
+        "y": 540,
+        "width": 76,
+        "height": 52
+      },
+      "style": "debris",
+      "cost": 150
+    }
+  ],
+  "dressing": [
+    {
+      "id": "stall",
+      "x": 380,
+      "y": 280,
+      "height": 112
+    },
+    {
+      "id": "awning",
+      "x": 760,
+      "y": 300,
+      "height": 106
+    },
+    {
+      "id": "lantern",
+      "x": 900,
+      "y": 300,
+      "height": 76
+    },
+    {
+      "id": "hanging_wash",
+      "x": 80,
+      "y": 480,
+      "height": 108
+    }
+  ]
+}

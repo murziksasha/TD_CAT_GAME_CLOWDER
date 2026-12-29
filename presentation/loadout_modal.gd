@@ -4,8 +4,9 @@ extends PanelContainer
 const SimConstants = preload("res://sim/constants.gd")
 const SimSaveManager = preload("res://sim/save_manager.gd")
 const WoodTheme = preload("res://presentation/wood_theme.gd")
+const ClowderLocalization = preload("res://presentation/localization.gd")
 
-signal start_match(map_id: String, mode: int, hero_id: String, tricks: Array[String])
+signal start_match(map_id: String, mode: int, hero_id: String, tricks: Array[String], modifier_id: String)
 signal back_pressed
 
 const HEROES := [
@@ -23,12 +24,15 @@ const TRICK_SLOTS := [
 
 var save_mgr: SimSaveManager
 var cat_sprites: Dictionary = {}
+var localization: ClowderLocalization
 var map_id: String = "sunny_gutter"
 var mode: int = SimConstants.GameMode.SUNNY
+var modifier_id: String = ""
 var selected_hero_id: String = "mittens"
 var selected_tricks: Array[String] = ["tuna_strike", "night_lantern", "catnip_frenzy"]
 
 var header_lbl: Label
+var modifier_lbl: Label
 var hero_buttons: Dictionary = {}
 var trick_buttons: Array[Button] = []
 var tricks_note_lbl: Label
@@ -37,14 +41,16 @@ var insights_btn: Button
 var strikethrough_overlay_tricks: ColorRect
 var strikethrough_overlay_insights: ColorRect
 
-func setup(p_save_mgr: SimSaveManager, p_cat_sprites: Dictionary) -> void:
+func setup(p_save_mgr: SimSaveManager, p_cat_sprites: Dictionary, p_localization: ClowderLocalization = null) -> void:
 	save_mgr = p_save_mgr
 	cat_sprites = p_cat_sprites
+	localization = p_localization
 	_build_ui()
 
-func open_for(p_map_id: String, p_mode: int) -> void:
+func open_for(p_map_id: String, p_mode: int, p_modifier: String = "") -> void:
 	map_id = p_map_id
 	mode = p_mode
+	modifier_id = p_modifier
 	visible = true
 	refresh()
 
@@ -86,6 +92,12 @@ func _build_ui() -> void:
 		back_pressed.emit()
 	)
 	top.add_child(back_btn)
+
+	modifier_lbl = Label.new()
+	modifier_lbl.add_theme_font_size_override("font_size", 14)
+	modifier_lbl.add_theme_color_override("font_color", Color(0.95, 0.78, 0.40))
+	modifier_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(modifier_lbl)
 
 	vbox.add_child(HSeparator.new())
 
@@ -211,7 +223,7 @@ func _build_ui() -> void:
 	go_btn.add_theme_color_override("font_color", Color(0.45, 0.96, 0.48))
 	go_btn.pressed.connect(func():
 		visible = false
-		start_match.emit(map_id, mode, selected_hero_id, selected_tricks)
+		start_match.emit(map_id, mode, selected_hero_id, selected_tricks, modifier_id)
 	)
 	vbox.add_child(go_btn)
 
@@ -227,6 +239,13 @@ func refresh() -> void:
 	}
 	if header_lbl != null:
 		header_lbl.text = "%s — %s" % [map_id.capitalize().replace("_", " "), mode_names.get(mode, "Sunny")]
+	if modifier_lbl != null:
+		if modifier_id == "":
+			modifier_lbl.text = _tx("modifier.off", "Off")
+		else:
+			var mod_name := _tx("modifier.%s" % modifier_id, modifier_id.capitalize().replace("_", " "))
+			var mod_rule := _tx("modifier.%s.rule" % modifier_id, "")
+			modifier_lbl.text = mod_name if mod_rule == "" else "%s — %s" % [mod_name, mod_rule]
 
 	for hid in hero_buttons.keys():
 		var hb: Button = hero_buttons[hid]
@@ -260,3 +279,8 @@ func refresh() -> void:
 		insights_btn.text = "Disabled (Bare Paw)" if bare_paw else "Active (%d)" % bought_insights.size()
 	if strikethrough_overlay_insights != null:
 		strikethrough_overlay_insights.visible = bare_paw
+
+func _tx(key: String, fallback: String) -> String:
+	if localization != null:
+		return localization.text(key, fallback)
+	return fallback
