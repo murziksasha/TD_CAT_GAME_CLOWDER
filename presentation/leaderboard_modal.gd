@@ -5,6 +5,7 @@ extends PanelContainer
 const SimLeaderboardManager = preload("res://sim/leaderboard_manager.gd")
 const SimConstants = preload("res://sim/constants.gd")
 
+signal watch_replay_pressed(replay_id: String)
 signal closed
 
 var lead_mgr: SimLeaderboardManager = null
@@ -43,6 +44,14 @@ func _build_ui() -> void:
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_hbox.add_child(title_lbl)
+
+	var replay_btn := Button.new()
+	replay_btn.text = "Watch Replay"
+	replay_btn.pressed.connect(func():
+		visible = false
+		watch_replay_pressed.emit("")
+	)
+	header_hbox.add_child(replay_btn)
 
 	var close_btn := Button.new()
 	close_btn.text = "Close"

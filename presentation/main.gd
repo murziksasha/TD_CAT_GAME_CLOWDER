@@ -46,6 +46,8 @@ const CoopModal = preload("res://presentation/coop_modal.gd")
 const SimStoryCampaign = preload("res://sim/story_campaign.gd")
 const DialogueOverlay = preload("res://presentation/dialogue_overlay.gd")
 const StoryModal = preload("res://presentation/story_modal.gd")
+const SimReplayManager = preload("res://sim/replay_manager.gd")
+const ReplayViewer = preload("res://presentation/replay_viewer.gd")
 const SimLeaderboardManager = preload("res://sim/leaderboard_manager.gd")
 const SimEndless = preload("res://sim/endless.gd")
 const NetworkManager = preload("res://network/network_manager.gd")
@@ -127,6 +129,15 @@ var coop_modal: CoopModal = null
 var story_mgr: SimStoryCampaign = null
 var story_modal: StoryModal = null
 var dialogue_overlay: DialogueOverlay = null
+var replay_mgr: SimReplayManager = null
+var replay_viewer: ReplayViewer = null
+var last_saved_replay_id: String = ""
+var replay_mode_active: bool = false
+var replay_paused: bool = false
+var replay_speed_mult: float = 1.0
+var replay_tick_accum: float = 0.0
+var active_replay_data: Dictionary = {}
+var active_replay_action_idx: int = 0
 var coop_top_btn: Button = null
 var coop_mode_active: bool = false
 var coop_current_player: int = 1
@@ -836,6 +847,12 @@ func _setup_extended_ui() -> void:
 	results_map_btn.pressed.connect(_on_results_map_select)
 	res_btn_hbox.add_child(results_map_btn)
 
+	var results_replay_btn := Button.new()
+	results_replay_btn.text = "Watch Replay"
+	results_replay_btn.custom_minimum_size = Vector2(130, 42)
+	results_replay_btn.pressed.connect(func(): _start_replay_playback(last_saved_replay_id))
+	res_btn_hbox.add_child(results_replay_btn)
+
 	var results_lead_btn := Button.new()
 	results_lead_btn.text = "Top 100"
 	results_lead_btn.custom_minimum_size = Vector2(120, 42)
@@ -1140,6 +1157,10 @@ func _show_results_dialog(won: bool) -> void:
 			if post_sc is Dictionary and not post_sc.is_empty() and DisplayServer.get_name() != "headless" and dialogue_overlay != null:
 				dialogue_overlay.play_scene(post_sc)
 		_update_profile_badge()
+
+	# Save deterministic replay
+	if replay_mgr != null and not replay_mode_active and testing_lab == null and alley_crawl_session == null:
+		last_saved_replay_id = replay_mgr.finalize_and_save(sim, won)
 
 	# Record match in Leaderboard Manager
 	var lead_res: Dictionary = {}
@@ -1857,6 +1878,22 @@ func _setup_meta_screens() -> void:
 	)
 	$CanvasLayer/HUD.add_child(dialogue_overlay)
 
+	replay_mgr = SimReplayManager.new()
+	replay_viewer = ReplayViewer.new()
+	replay_viewer.setup(localization)
+	replay_viewer.seek_requested.connect(_on_replay_seek)
+	replay_viewer.speed_changed.connect(func(spd: float): replay_speed_mult = spd)
+	replay_viewer.paused_changed.connect(func(p: bool): replay_paused = p)
+	replay_viewer.favorite_toggled.connect(func(rid: String):
+		if replay_mgr != null and not rid.is_empty():
+			var fav := replay_mgr.toggle_favorite(rid)
+			replay_viewer.set_favorite_state(fav)
+	)
+	replay_viewer.exit_requested.connect(_exit_replay_mode)
+	$CanvasLayer/HUD.add_child(replay_viewer)
+	if leaderboard_modal != null:
+		leaderboard_modal.watch_replay_pressed.connect(_start_replay_playback)
+
 	MenuMotion.arm(title_menu)
 	MenuMotion.arm(map_select_modal)
 	MenuMotion.arm(almanac_modal)
@@ -1864,6 +1901,75 @@ func _setup_meta_screens() -> void:
 	MenuMotion.arm(daily_rewards_modal)
 	MenuMotion.arm(results_modal)
 	MenuMotion.arm(map_constructor)
+
+func _build_replay_content_bundle(p_map_id: String, p_mode: int) -> Dictionary:
+	var rounds_path := "res://content/rounds/sunny.json"
+	if p_mode == SimConstants.GameMode.SPRINT:
+		rounds_path = "res://content/rounds/sprint.json"
+	elif p_mode != SimConstants.GameMode.SUNNY:
+		rounds_path = "res://content/rounds/campaign.json"
+	return {
+		"mice": _load_json("res://content/mice.json"),
+		"rats": _load_json("res://content/rats.json"),
+		"cats": _load_cat_catalog(),
+		"heroes": {
+			"mittens": _load_json("res://content/heroes/mittens.json"),
+			"duchess": _load_json("res://content/heroes/duchess.json"),
+			"baron": _load_json("res://content/heroes/baron.json"),
+			"pebble": _load_json("res://content/heroes/pebble.json"),
+			"clover": _load_json("res://content/heroes/clover.json")
+		},
+		"rounds": _load_json(rounds_path),
+		"map": _load_json("res://content/maps/%s.json" % p_map_id),
+		"modifier_rules": _load_json("res://content/modifiers.json"),
+		"tricks": _load_json("res://content/tricks.json")
+	}
+
+func _start_replay_playback(rid: String = "") -> void:
+	if replay_mgr == null:
+		return
+	var target_id := rid
+	if target_id.is_empty():
+		var all_r := replay_mgr.list_replays()
+		if all_r.is_empty():
+			return
+		target_id = str(all_r[0].get("id", ""))
+	var rdata := replay_mgr.load_replay(target_id)
+	if rdata.is_empty():
+		return
+	_close_all_modals()
+	if results_modal != null:
+		results_modal.visible = false
+	active_replay_data = rdata
+	active_replay_action_idx = 0
+	replay_mode_active = true
+	replay_paused = false
+	replay_speed_mult = 1.0
+	replay_tick_accum = 0.0
+	current_map_id = str(rdata.get("map", "sunny_gutter"))
+	current_mode = int(rdata.get("mode", SimConstants.GameMode.SUNNY))
+	var bundle := _build_replay_content_bundle(current_map_id, current_mode)
+	sim = SimReplayManager.run_replay_to_tick(rdata, 0, bundle)
+	if replay_viewer != null:
+		replay_viewer.open_replay(target_id, maxi(1, int(rdata.get("final_tick", 1))), bool(rdata.get("favorite", false)))
+
+func _on_replay_seek(target_tick: int) -> void:
+	if not replay_mode_active or active_replay_data.is_empty():
+		return
+	var bundle := _build_replay_content_bundle(current_map_id, current_mode)
+	sim = SimReplayManager.run_replay_to_tick(active_replay_data, target_tick, bundle)
+	var acts: Array = active_replay_data.get("actions", [])
+	active_replay_action_idx = 0
+	while active_replay_action_idx < acts.size() and int(acts[active_replay_action_idx].get("tick", 0)) <= target_tick:
+		active_replay_action_idx += 1
+
+func _exit_replay_mode() -> void:
+	replay_mode_active = false
+	replay_paused = false
+	active_replay_data = {}
+	if replay_viewer != null:
+		replay_viewer.visible = false
+	_toggle_title_menu()
 
 func _open_story_modal() -> void:
 	_close_all_modals()
@@ -2260,6 +2366,24 @@ func _set_speed(spd: int) -> void:
 
 func _physics_process(_delta: float) -> void:
 	if sim == null:
+		return
+	if replay_mode_active:
+		if not replay_paused:
+			var final_t := int(active_replay_data.get("final_tick", 0))
+			var acts: Array = active_replay_data.get("actions", [])
+			replay_tick_accum += replay_speed_mult
+			var steps_to_run := int(replay_tick_accum)
+			replay_tick_accum -= float(steps_to_run)
+			for _r in range(steps_to_run):
+				if sim.tick_counter >= final_t:
+					break
+				while active_replay_action_idx < acts.size() and int(acts[active_replay_action_idx].get("tick", 0)) == sim.tick_counter:
+					SimReplayManager.apply_action(sim, acts[active_replay_action_idx])
+					active_replay_action_idx += 1
+				sim.tick()
+				sim.drain_presentation_log()
+		if replay_viewer != null:
+			replay_viewer.update_progress(sim.tick_counter, sim.current_round)
 		return
 		
 	for unit in sim.units:

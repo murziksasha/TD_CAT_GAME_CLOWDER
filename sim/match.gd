@@ -549,6 +549,12 @@ func upgrade_tower(tower: SimTower, path_key: String) -> bool:
 	replay.log_action(tick_counter, "upgrade_tower", {"tower_id": tower.instance_id, "path": path_key})
 	return true
 
+func set_tower_target(tower: SimTower, priority: int) -> void:
+	if tower == null:
+		return
+	tower.target_priority = priority
+	replay.log_action(tick_counter, "set_target", {"tower_id": tower.instance_id, "priority": priority})
+
 func sell_tower(tower: SimTower) -> int:
 	if not economy.allow_selling:
 		return 0
