@@ -92,3 +92,13 @@ Tricks are equippable tactical abilities unlocked permanently with Fishcoin. Pla
 - **Royal Boutique (`content/prestige_shop.json`)**:
   - Direct Golden Bones purchases only (zero loot boxes, 100% stat-neutral): Hats (8–12), Mythic Skins (25–40), Map Themes (40–50: Winter Rooftops, Night Lanterns, Royal Garden), Bases/Pedestals (12–18), Projectile Trails (15), UI Frames (20), Victory Flairs (10–12), and Seasonal Sets (Winter Solstice, Lantern Festival, Royal Bloom).
 - **Loadout Tricks**: All 8 Tricks from `content/tricks.json` are dynamically wired into `presentation/loadout_modal.gd`, gated by ownership and account level.
+
+---
+
+## Round 2 Royal Boutique Pacing & Pricing
+
+- **Golden Bones Weekly Streak:** `[1, 1, 2, 1, 2, 2, 5]` = **14 Golden Bones / week** (28 in 14 days).
+- **2-Week First Mythic Skin Target (Gate 16):** With 14 days of daily streaks (28) plus casual normal clears (~4) = **32 Golden Bones**, a player unlocks their first mythic skin (25–30 Golden Bones) in **~11–14 days**. Active players adding daily and weekly challenges (+10–13 bones) reach 35-bone mythic skins in ~12 days.
+- **Hats (8–12 Golden Bones):** Affordable within Week 1 (days 5–6).
+- **Map Themes:** Tuned to **40 / 44 / 48 Golden Bones** (Winter Rooftops 40, Night Lanterns 45 → 44, Royal Garden 50 → 48) for ~3-week prestige goals.
+- **All items remain 100% stat-neutral cosmetics** with zero loot boxes or real-money purchases.

@@ -21,6 +21,19 @@ var child_scales: Dictionary = {}
 var between_rounds_timer := 0.0
 var was_in_round := false
 var equipped_cosmetics: Dictionary = {}
+var _badge_cache: Dictionary = {}
+
+func _get_badge_tex(role: String) -> Texture2D:
+	if _badge_cache.has(role):
+		return _badge_cache[role]
+	var path := "res://presentation/art/badges/badge_%s.png" % role
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		var res := load(path)
+		if res is Texture2D:
+			tex = res
+	_badge_cache[role] = tex
+	return tex
 var hit_flashes: Dictionary = {}
 var tower_springs: Dictionary = {}
 var match_end_state: String = "" # "", "victory", "defeat"
@@ -285,17 +298,30 @@ func _draw_mouse(canvas: CanvasItem, pos: Vector2, unit, mice: Dictionary, flip:
 
 	if float(hit_flashes.get(unit.id, {}).get("timer", 0.0)) > 0.0:
 		canvas.draw_circle(pos, 14.0 if not unit.is_rat else 38.0, Color(1.0, 1.0, 1.0, 0.55))
-	if str(unit.special_role) == "golden_courier":
-		canvas.draw_arc(pos, 15.0, 0.0, TAU, 18, Color(1.0, 0.88, 0.22, 0.95), 2.5)
-	elif str(unit.special_role) == "healer":
-		canvas.draw_arc(pos, 14.0, 0.0, TAU, 16, Color(0.35, 0.95, 0.45, 0.85), 2.0)
-		canvas.draw_line(pos + Vector2(-4, -14), pos + Vector2(4, -14), Color(0.35, 0.95, 0.45), 2.2)
-		canvas.draw_line(pos + Vector2(0, -18), pos + Vector2(0, -10), Color(0.35, 0.95, 0.45), 2.2)
-	elif str(unit.special_role) == "banner":
-		canvas.draw_line(pos + Vector2(6, -4), pos + Vector2(6, -24), Color(0.85, 0.68, 0.35), 2.0)
-		canvas.draw_colored_polygon(PackedVector2Array([pos + Vector2(6, -24), pos + Vector2(18, -20), pos + Vector2(6, -15)]), Color(0.95, 0.26, 0.22))
-	elif str(unit.special_role) == "shield":
-		canvas.draw_arc(pos, 16.0, PI * 0.6, PI * 1.4, 14, Color(0.45, 0.78, 0.98, 0.95), 3.0)
+	var srole := str(unit.special_role)
+	if not srole.is_empty():
+		var btex := _get_badge_tex(srole)
+		if btex != null:
+			var bpos := pos + Vector2(0, -18.0)
+			if srole == "golden_courier":
+				canvas.draw_arc(pos, 15.0, 0.0, TAU, 18, Color(1.0, 0.88, 0.22, 0.85), 2.0)
+				bpos = pos + Vector2(0, -20.0)
+			elif srole == "banner":
+				bpos = pos + Vector2(8.0, -20.0)
+			elif srole == "shield":
+				bpos = pos + Vector2(-10.0, -12.0)
+			canvas.draw_texture_rect(btex, Rect2(bpos - Vector2(9, 9), Vector2(18, 18)), false)
+		elif srole == "golden_courier":
+			canvas.draw_arc(pos, 15.0, 0.0, TAU, 18, Color(1.0, 0.88, 0.22, 0.95), 2.5)
+		elif srole == "healer":
+			canvas.draw_arc(pos, 14.0, 0.0, TAU, 16, Color(0.35, 0.95, 0.45, 0.85), 2.0)
+			canvas.draw_line(pos + Vector2(-4, -14), pos + Vector2(4, -14), Color(0.35, 0.95, 0.45), 2.2)
+			canvas.draw_line(pos + Vector2(0, -18), pos + Vector2(0, -10), Color(0.35, 0.95, 0.45), 2.2)
+		elif srole == "banner":
+			canvas.draw_line(pos + Vector2(6, -4), pos + Vector2(6, -24), Color(0.85, 0.68, 0.35), 2.0)
+			canvas.draw_colored_polygon(PackedVector2Array([pos + Vector2(6, -24), pos + Vector2(18, -20), pos + Vector2(6, -15)]), Color(0.95, 0.26, 0.22))
+		elif srole == "shield":
+			canvas.draw_arc(pos, 16.0, PI * 0.6, PI * 1.4, 14, Color(0.45, 0.78, 0.98, 0.95), 3.0)
 	_draw_status(canvas, pos, unit.status, unit.unit_type)
 
 func _draw_rat(canvas: CanvasItem, pos: Vector2, unit, rats: Dictionary, flip: bool) -> void:

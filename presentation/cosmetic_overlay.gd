@@ -3,6 +3,23 @@
 class_name CosmeticOverlay
 extends RefCounted
 
+static var _tex_cache: Dictionary = {}
+
+static func _get_cosmetic_tex(item_id: String) -> Texture2D:
+	if item_id.is_empty():
+		return null
+	if _tex_cache.has(item_id):
+		return _tex_cache[item_id]
+	var path := "res://presentation/art/cosmetics/%s.png" % item_id
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		var res := load(path)
+		if res is Texture2D:
+			tex = res
+	_tex_cache[item_id] = tex
+	return tex
+
+
 static func slot_and_target_for_item(item: Dictionary) -> Dictionary:
 	var item_id := str(item.get("id", ""))
 	var cat := str(item.get("category", ""))
@@ -76,6 +93,13 @@ static func draw_base_overlay(canvas: CanvasItem, pos: Vector2, radius: float, b
 	if base_id.is_empty():
 		return
 	var base_pos := pos + Vector2(0, radius * 0.42)
+	var base_tex := _get_cosmetic_tex(base_id)
+	if base_tex != null:
+		var pulse := 1.0 + (sin(anim_time * 3.0) * 0.04 if base_id == "base_golden_lotus" else 0.0)
+		var bw := radius * 2.15 * pulse
+		var bh := radius * 1.42 * pulse
+		canvas.draw_texture_rect(base_tex, Rect2(base_pos - Vector2(bw * 0.5, bh * 0.5), Vector2(bw, bh)), false)
+		return
 	match base_id:
 		"base_velvet_cushion":
 			canvas.draw_circle(base_pos, radius * 0.88, Color(0.55, 0.12, 0.22, 0.92))
@@ -99,29 +123,46 @@ static func draw_cat_overlays(canvas: CanvasItem, pos: Vector2, radius: float, s
 	var skin_id := str(slots.get("skin", ""))
 	var bob := sin(anim_time * 4.0) * 1.5
 
-	# Mythic skin ambient shimmer ring
+	# Mythic / Hero skin raster crest + ambient shimmer ring
+	if not skin_id.is_empty():
+		var skin_tex := _get_cosmetic_tex(skin_id)
+		if skin_tex != null:
+			var crest_sz := radius * 0.62
+			var crest_pos := pos + Vector2(radius * 0.46, -radius * 0.46 + bob * 0.5)
+			canvas.draw_texture_rect(skin_tex, Rect2(crest_pos - Vector2(crest_sz * 0.5, crest_sz * 0.5), Vector2(crest_sz, crest_sz)), false)
 	if skin_id in ["pip_golden_dandy", "duchess_bazaar_empress", "baron_storm_captain", "pebble_zen_keeper", "sable_velvet_phantom", "goldie_imperial_banker", "bub_alchemist_monarch"]:
 		var shimmer := 0.35 + 0.20 * sin(anim_time * 3.5)
 		canvas.draw_arc(pos, radius * 1.04, 0.0, TAU, 28, Color(1.0, 0.88, 0.38, shimmer), 2.0)
 
-	# Collar / scarf overlay
+	# Collar / scarf overlay (raster with procedural fallback)
 	if not collar_id.is_empty():
 		var neck := pos + Vector2(0, radius * 0.14)
-		match collar_id:
-			"pip_red_collar":
-				canvas.draw_line(neck + Vector2(-radius * 0.55, 0), neck + Vector2(radius * 0.55, 0), Color(0.86, 0.14, 0.18), 4.5)
-				canvas.draw_circle(neck + Vector2(0, 3), 3.6, Color(1.0, 0.86, 0.25))
-			"nibs_striped_scarf":
-				canvas.draw_line(neck + Vector2(-radius * 0.62, 0), neck + Vector2(radius * 0.62, 0), Color(0.18, 0.45, 0.78), 5.0)
-				canvas.draw_line(neck + Vector2(-radius * 0.28, -2), neck + Vector2(-radius * 0.28, 3), Color(0.98, 0.92, 0.74), 2.2)
-				canvas.draw_line(neck + Vector2(radius * 0.22, -2), neck + Vector2(radius * 0.22, 3), Color(0.98, 0.92, 0.74), 2.2)
-				canvas.draw_line(neck + Vector2(radius * 0.35, 1), neck + Vector2(radius * 0.58, radius * 0.42), Color(0.18, 0.45, 0.78), 4.0)
-			_:
-				canvas.draw_line(neck + Vector2(-radius * 0.5, 0), neck + Vector2(radius * 0.5, 0), Color(0.92, 0.72, 0.25), 3.5)
+		var collar_tex := _get_cosmetic_tex(collar_id)
+		if collar_tex != null:
+			var cw := radius * 1.45
+			var ch := radius * 1.45
+			canvas.draw_texture_rect(collar_tex, Rect2(neck - Vector2(cw * 0.5, ch * 0.45), Vector2(cw, ch)), false)
+		else:
+			match collar_id:
+				"pip_red_collar":
+					canvas.draw_line(neck + Vector2(-radius * 0.55, 0), neck + Vector2(radius * 0.55, 0), Color(0.86, 0.14, 0.18), 4.5)
+					canvas.draw_circle(neck + Vector2(0, 3), 3.6, Color(1.0, 0.86, 0.25))
+				"nibs_striped_scarf":
+					canvas.draw_line(neck + Vector2(-radius * 0.62, 0), neck + Vector2(radius * 0.62, 0), Color(0.18, 0.45, 0.78), 5.0)
+					canvas.draw_line(neck + Vector2(-radius * 0.28, -2), neck + Vector2(-radius * 0.28, 3), Color(0.98, 0.92, 0.74), 2.2)
+					canvas.draw_line(neck + Vector2(radius * 0.22, -2), neck + Vector2(radius * 0.22, 3), Color(0.98, 0.92, 0.74), 2.2)
+					canvas.draw_line(neck + Vector2(radius * 0.35, 1), neck + Vector2(radius * 0.58, radius * 0.42), Color(0.18, 0.45, 0.78), 4.0)
+				_:
+					canvas.draw_line(neck + Vector2(-radius * 0.5, 0), neck + Vector2(radius * 0.5, 0), Color(0.92, 0.72, 0.25), 3.5)
 
-	# Hat overlay
+	# Hat overlay (raster with procedural fallback)
 	if not hat_id.is_empty():
 		var head := pos + Vector2(0, -radius * 0.82 + bob)
+		var hat_tex := _get_cosmetic_tex(hat_id)
+		if hat_tex != null:
+			var hs := clampf(radius * 1.15, 22.0, 38.0)
+			canvas.draw_texture_rect(hat_tex, Rect2(head - Vector2(hs * 0.5, hs * 0.62), Vector2(hs, hs)), false)
+			return
 		match hat_id:
 			"hat_crown_yarn", "hat_crown_milestone":
 				var pts := PackedVector2Array([

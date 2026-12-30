@@ -89,6 +89,28 @@ func get_default_profile() -> Dictionary:
 			"challenge_completed_today": false
 		},
 		"map_stars": {},
+		"achievements": {},
+		"achievement_stats": {
+			"wins": 0,
+			"sprint_wins": 0,
+			"bare_paw_wins": 0,
+			"synergies_triggered": 0,
+			"bosses_defeated": [],
+			"honey_placed": 0,
+			"weekly_clears": 0,
+			"best_no_leak_streak": 0
+		},
+		"weekly_challenge": {
+			"last_claimed_week": "",
+			"claimed_weeks": [],
+			"latest_seen_utc": 0,
+			"total_clears": 0
+		},
+		"tutorial": {
+			"completed": false,
+			"skipped": false,
+			"step": 0
+		},
 		"mastery": {
 			"pip": 0,
 			"nibs": 0,

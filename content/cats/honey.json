@@ -7,13 +7,13 @@
     "Land"
   ],
   "footprint_radius": 20,
-  "cost": 380,
+  "cost": 420,
   "base": {
     "damage": 1,
     "damage_type": "Claw",
     "pierce": 4,
     "range": 125,
-    "cooldown": 1.15,
+    "cooldown": 1.2,
     "slow_factor": 0.35,
     "slow_duration": 2.5,
     "zone_radius": 48,

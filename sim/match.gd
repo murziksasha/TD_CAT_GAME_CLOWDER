@@ -2101,7 +2101,7 @@ func _tick_tactical_enemies(dt: float) -> void:
 				if not ally.is_alive or ally.is_rat:
 					continue
 				if get_point_on_path(ally.s, ally.path_index).distance_to(b_pos) <= 80.0:
-					ally.banner_speed_bonus = maxf(ally.banner_speed_bonus, 0.25)
+					ally.banner_speed_bonus = maxf(ally.banner_speed_bonus, 0.20)
 
 func apply_shield_reduction(target: SimUnit, raw_damage: int) -> int:
 	if target == null or raw_damage <= 0 or target.is_rat or target.special_role == "shield":

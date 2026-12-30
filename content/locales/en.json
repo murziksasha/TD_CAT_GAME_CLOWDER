@@ -148,5 +148,21 @@
     "map_winter_rooftops": "Winter Rooftops",
     "map_harbor_docks_tide": "Harbor Docks (Tide)",
     "map_sewer_sluiceways": "Sewer Sluiceways"
-  }
+  },
+  "ui.achievements": "Achievements",
+  "ui.achievement_unlocked": "Achievement Unlocked!",
+  "ui.weekly_challenge": "Weekly Challenge",
+  "ui.weekly_reward_claimed": "Weekly reward claimed!",
+  "ui.replay_tutorial": "Replay Tutorial",
+  "ui.tut_skip": "Skip Tutorial",
+  "ui.tut_place_title": "1/5 Place a Cat",
+  "ui.tut_place_desc": "Pick Pip from the bottom dock and place them beside the alley path.",
+  "ui.tut_wave_title": "2/5 Start the Wave",
+  "ui.tut_wave_desc": "Press Play / Start Wave to send the first mice down the alley.",
+  "ui.tut_upgrade_title": "3/5 Upgrade a Cat",
+  "ui.tut_upgrade_desc": "Click your cat and buy any Path A or Path B upgrade.",
+  "ui.tut_trick_title": "4/5 Use a Trick",
+  "ui.tut_trick_desc": "Trigger a Trick or Hero ability from the bottom bar during battle.",
+  "ui.tut_sell_title": "5/5 Sell a Cat",
+  "ui.tut_sell_desc": "Select a cat and press Sell to recover 70% of its Kibble cost."
 }

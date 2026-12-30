@@ -8,6 +8,8 @@ const WoodTheme = preload("res://presentation/wood_theme.gd")
 signal play_pressed
 signal build_alley_pressed
 signal daily_rewards_pressed
+signal weekly_challenge_pressed
+signal achievements_pressed
 signal almanac_pressed
 signal insights_pressed
 signal shop_pressed
@@ -133,6 +135,14 @@ func _build_ui() -> void:
 	daily_btn = _add_menu_btn(center_vbox, "Daily Golden Bones & Challenge", func():
 		daily_rewards_pressed.emit()
 	, Color(1.0, 0.88, 0.35))
+
+	_add_menu_btn(center_vbox, "Weekly Challenge", func():
+		weekly_challenge_pressed.emit()
+	, Color(0.98, 0.72, 0.38))
+
+	_add_menu_btn(center_vbox, "Achievements", func():
+		achievements_pressed.emit()
+	, Color(0.68, 0.92, 0.62))
 
 	build_btn = _add_menu_btn(center_vbox, "Build an Alley", func():
 		visible = false

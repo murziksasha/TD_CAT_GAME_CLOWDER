@@ -138,14 +138,14 @@
       "id": "theme_night_lanterns",
       "name": "Map Theme: Night Lanterns",
       "category": "map_theme",
-      "price": 45,
+      "price": 44,
       "desc": "Warm indigo evening wash and glowing paper-lantern ambiance."
     },
     {
       "id": "theme_royal_garden",
       "name": "Map Theme: Royal Garden",
       "category": "map_theme",
-      "price": 50,
+      "price": 48,
       "desc": "Verdant palace-courtyard tint with drifting blossom petals."
     },
     {

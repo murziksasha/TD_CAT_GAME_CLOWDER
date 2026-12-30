@@ -67,7 +67,7 @@ func _init() -> void:
 	var banner := sim2.spawn_unit({"coat": "moss", "special_role": "banner", "path_index": 0}, 200.0)
 	var runner := sim2.spawn_unit({"coat": "rust", "path_index": 0}, 230.0)
 	sim2.tick()
-	assert(runner.banner_speed_bonus >= 0.24, "Banner granted +25% speed aura to nearby mouse")
+	assert(runner.banner_speed_bonus >= 0.19, "Banner granted +20% speed aura to nearby mouse")
 
 	var shield := sim2.spawn_unit({"coat": "iron", "special_role": "shield", "path_index": 0}, 350.0)
 	var shielded := sim2.spawn_unit({"coat": "porcelain", "path_index": 0}, 320.0)

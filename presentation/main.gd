@@ -30,6 +30,12 @@ const InsightsModal = preload("res://presentation/insights_modal.gd")
 const ShopModal = preload("res://presentation/shop_modal.gd")
 const DailyRewardsModal = preload("res://presentation/daily_rewards_modal.gd")
 const SimDailyRewards = preload("res://sim/daily_rewards.gd")
+const SimAchievements = preload("res://sim/achievements.gd")
+const SimWeeklyChallenge = preload("res://sim/weekly_challenge.gd")
+const SimTutorial = preload("res://sim/tutorial.gd")
+const AchievementsModal = preload("res://presentation/achievements_modal.gd")
+const WeeklyChallengeModal = preload("res://presentation/weekly_challenge_modal.gd")
+const TutorialOverlay = preload("res://presentation/tutorial_overlay.gd")
 const SimStars = preload("res://sim/stars.gd")
 const CosmeticOverlay = preload("res://presentation/cosmetic_overlay.gd")
 const SimSynergies = preload("res://sim/synergies.gd")
@@ -65,6 +71,11 @@ var almanac_modal: AlmanacModal = null
 var insights_modal: InsightsModal = null
 var shop_modal: ShopModal = null
 var daily_rewards_modal: DailyRewardsModal = null
+var achievements_modal: AchievementsModal = null
+var weekly_challenge_modal: WeeklyChallengeModal = null
+var tutorial_overlay: TutorialOverlay = null
+var _weekly_challenge_active: bool = false
+var _weekly_challenge_key: String = ""
 var speed5_btn: Button = null
 var boss_bar_panel: PanelContainer = null
 var boss_bar_lbl: Label = null
@@ -944,6 +955,7 @@ func _on_trick_button_pressed(trick_id: String) -> void:
 		return
 	var target_world_pos = _screen_to_world(Vector2(640, 360))
 	var res = sim.use_trick(trick_id, target_world_pos)
+	if res is Dictionary and bool(res.get("ok", true)): _advance_tutorial("use_trick")
 	if res.get("success", false):
 		presentation_audio.note({"type": "fire", "cat": "biscuit" if trick_id == "tuna_strike" else "miso"})
 		_update_ui()
@@ -989,6 +1001,13 @@ func _show_results_dialog(won: bool) -> void:
 			"best_no_leak_streak": sim.best_no_leak_streak
 		}
 		var star_res := SimStars.record_map_stars(save_mgr, current_map_id, sim.map_data, m_summary)
+		if _weekly_challenge_active and not _weekly_challenge_key.is_empty():
+			var wres := SimWeeklyChallenge.claim_weekly_clear(save_mgr, _weekly_challenge_key, int(Time.get_unix_time_from_system()))
+			if bool(wres.get("success", false)):
+				m_summary["weekly_clear"] = true
+			_weekly_challenge_active = false
+		m_summary["mode"] = "sprint" if current_mode == SimConstants.GameMode.SPRINT else ("bare_paw" if current_mode == SimConstants.GameMode.BARE_PAW else "alley")
+		_evaluate_and_toast_achievements(m_summary)
 		save_mgr.save_profile()
 		var sc := int(star_res.get("stars", 0))
 		star_str = " | Stars: %s" % ("★".repeat(sc) + "☆".repeat(3 - sc))
@@ -1637,8 +1656,24 @@ func _setup_meta_screens() -> void:
 	daily_rewards_modal.setup(save_mgr)
 	daily_rewards_modal.visible = false
 	daily_rewards_modal.launch_daily_challenge.connect(_on_launch_daily_challenge)
-	daily_rewards_modal.rewards_claimed.connect(func(_r): _update_profile_badge(); if title_menu != null: title_menu.update_profile_display(save_mgr))
+	daily_rewards_modal.rewards_claimed.connect(func(_r): _update_profile_badge(); _evaluate_and_toast_achievements(); if title_menu != null: title_menu.update_profile_display(save_mgr))
 	$CanvasLayer/HUD.add_child(daily_rewards_modal)
+
+	achievements_modal = AchievementsModal.new()
+	achievements_modal.setup(save_mgr)
+	achievements_modal.visible = false
+	$CanvasLayer/HUD.add_child(achievements_modal)
+
+	weekly_challenge_modal = WeeklyChallengeModal.new()
+	weekly_challenge_modal.setup(save_mgr)
+	weekly_challenge_modal.visible = false
+	weekly_challenge_modal.launch_weekly_challenge.connect(_on_launch_weekly_challenge)
+	$CanvasLayer/HUD.add_child(weekly_challenge_modal)
+
+	tutorial_overlay = TutorialOverlay.new()
+	tutorial_overlay.setup(save_mgr)
+	tutorial_overlay.visible = false
+	$CanvasLayer/HUD.add_child(tutorial_overlay)
 	_sync_equipped_cosmetics()
 	if kibble_toast_lbl == null:
 		kibble_toast_lbl = Label.new()
@@ -1680,6 +1715,11 @@ func _setup_meta_screens() -> void:
 	settings_modal.setup(save_mgr, mouse_sprites)
 	settings_modal.visible = false
 	settings_modal.settings_changed.connect(_on_settings_modal_changed)
+	settings_modal.replay_tutorial_pressed.connect(func():
+		SimTutorial.reset(save_mgr)
+		if tutorial_overlay != null:
+			tutorial_overlay.refresh()
+	)
 	$CanvasLayer/HUD.add_child(settings_modal)
 
 	map_select_modal = MapSelectModal.new()
@@ -1724,6 +1764,8 @@ func _setup_meta_screens() -> void:
 
 	title_menu.play_pressed.connect(_open_map_select)
 	title_menu.daily_rewards_pressed.connect(_open_daily_rewards)
+	title_menu.weekly_challenge_pressed.connect(_open_weekly_challenge)
+	title_menu.achievements_pressed.connect(_open_achievements)
 	title_menu.build_alley_pressed.connect(_open_map_constructor)
 	title_menu.set_build_label(localization.text("ui.build_alley", "Build an Alley"))
 	title_menu.almanac_pressed.connect(_open_almanac)
@@ -1838,9 +1880,53 @@ func _open_daily_rewards() -> void:
 		daily_rewards_modal.visible = true
 		MenuMotion.rebind(daily_rewards_modal)
 
+func _open_weekly_challenge() -> void:
+	_close_all_modals()
+	if weekly_challenge_modal != null:
+		weekly_challenge_modal.refresh()
+		weekly_challenge_modal.visible = true
+		MenuMotion.rebind(weekly_challenge_modal)
+
+func _open_achievements() -> void:
+	_close_all_modals()
+	if achievements_modal != null:
+		achievements_modal.refresh()
+		achievements_modal.visible = true
+		MenuMotion.rebind(achievements_modal)
+
 func _on_launch_daily_challenge(p_map_id: String, p_mode: int, p_modifier: String) -> void:
 	_daily_challenge_active = true
+	_weekly_challenge_active = false
 	_start_match_from_loadout(p_map_id, p_mode, "mittens", selected_loadout_tricks, p_modifier)
+
+func _on_launch_weekly_challenge(challenge: Dictionary) -> void:
+	_weekly_challenge_active = true
+	_daily_challenge_active = false
+	_weekly_challenge_key = str(challenge.get("week_key", WeeklyChallengeModal.current_iso_week_key()))
+	var wmode := SimConstants.GameMode.SPRINT if str(challenge.get("mode", "alley")) == "sprint" else SimConstants.GameMode.ALLEY
+	var mods: Array = challenge.get("modifiers", [])
+	var mod_id := str(mods[0].get("id", "")) if not mods.is_empty() else ""
+	_start_match_from_loadout(str(challenge.get("map_id", "sunny_gutter")), wmode, "mittens", selected_loadout_tricks, mod_id)
+
+func _advance_tutorial(action_id: String) -> void:
+	if save_mgr == null:
+		return
+	var res := SimTutorial.advance_if_matches(save_mgr, action_id)
+	if tutorial_overlay != null:
+		tutorial_overlay.refresh()
+	if bool(res.get("completed", false)):
+		_evaluate_and_toast_achievements()
+
+func _evaluate_and_toast_achievements(summary: Dictionary = {}) -> void:
+	if save_mgr == null:
+		return
+	var unlocked := SimAchievements.evaluate_and_unlock(save_mgr, summary)
+	if not unlocked.is_empty() and kibble_toast_lbl != null:
+		var names: Array[String] = []
+		for u in unlocked:
+			names.append(str(u.get("name", "")))
+		kibble_toast_lbl.text = "Achievement Unlocked: " + ", ".join(names)
+		kibble_toast_timer = 4.0
 
 func _open_shop(tab: String = "regular") -> void:
 	_close_all_modals()
@@ -2396,6 +2482,7 @@ func _handle_left_click(screen_pos: Vector2) -> void:
 			if chk.get("valid", false):
 				var owner = coop_current_player if coop_mode_active else 1
 				var t = sim.place_tower(placing_cat_id, click_pos, owner)
+				if t != null: _advance_tutorial("place_cat")
 				if t != null:
 					if actor_drawer != null:
 						actor_drawer.trigger_tower_spring(t.instance_id)
@@ -2755,6 +2842,7 @@ func _crosspath_reason(path_key: String) -> String:
 func _upgrade_selected(path_key: String) -> void:
 	if selected_tower != null:
 		if sim.upgrade_tower(selected_tower, path_key):
+			_advance_tutorial("upgrade_cat")
 			combat_vfx.note({"type": "upgrade", "tower_id": selected_tower.instance_id, "x": selected_tower.position.x, "y": selected_tower.position.y})
 			if actor_drawer != null:
 				actor_drawer.trigger_tower_spring(selected_tower.instance_id)
@@ -2771,6 +2859,7 @@ func _upgrade_selected(path_key: String) -> void:
 func _on_sell_selected() -> void:
 	if selected_tower != null:
 		sim.sell_tower(selected_tower)
+		_advance_tutorial("sell_cat")
 		if save_mgr != null:
 			var s: Dictionary = save_mgr.data.get("settings", {})
 			if not bool(s.get("coach_sell_seen", false)):
@@ -2869,6 +2958,7 @@ func _on_start_round_pressed() -> void:
 			_toggle_pause()
 			return
 		if sim.start_next_round():
+			_advance_tutorial("start_wave")
 			brew_selecting_source = null
 			coach_flash_hint = ""
 			if coach_step == 1:

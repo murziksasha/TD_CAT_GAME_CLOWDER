@@ -39,13 +39,13 @@ func _init() -> void:
 	print("[PASS] Sprint mode 18-round ruleset verified")
 
 	# 2. No-leak bonus & capped interest
-	sim.economy.kibble = 5000 # 3% = 150, should cap at 75
+	sim.economy.kibble = 5000 # 3% = 150, should cap at 60
 	sim.current_round = 5
 	sim.round_leaks = 0
 	sim.round_kibble_breakdown = {"pops": 0, "round_bonus": 0, "no_leak_bonus": 0, "interest": 0, "bounty": 0, "income_cats": 0}
 	sim._on_round_completed()
-	assert(int(sim.last_round_kibble_breakdown.get("no_leak_bonus", 0)) == 15, "No-leak bonus on R5 = 10 + 5 = 15")
-	assert(int(sim.last_round_kibble_breakdown.get("interest", 0)) == 75, "Interest capped at 75")
+	assert(int(sim.last_round_kibble_breakdown.get("no_leak_bonus", 0)) == 13, "No-leak bonus on R5 = 8 + 5 = 13")
+	assert(int(sim.last_round_kibble_breakdown.get("interest", 0)) == 60, "Interest capped at 60")
 	assert(sim.no_leak_streak == 1 and sim.best_no_leak_streak == 1, "No-leak streak incremented")
 
 	# Bare Paw disables no-leak bonus and interest

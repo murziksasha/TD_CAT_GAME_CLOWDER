@@ -15,7 +15,7 @@ var discount_floor_ratio: float = 0.60 # Can be improved to 0.55 via Den insight
 var ruleset_pop_income_multiplier: float = 1.0
 var interest_enabled: bool = true
 var interest_rate: float = 0.03
-var interest_cap: int = 75
+var interest_cap: int = 60
 
 func setup(p_mode: int, start_kibble_bonus: int = 0, clean_sell: bool = false) -> void:
 	mode = p_mode
@@ -79,7 +79,7 @@ func add_end_of_round_bonus(round_num: int) -> int:
 func add_no_leak_bonus(round_num: int) -> int:
 	if mode == SimConstants.GameMode.BARE_PAW:
 		return 0
-	var bonus := 10 + round_num
+	var bonus := 8 + round_num
 	kibble += bonus
 	return bonus
 
@@ -93,8 +93,8 @@ func add_saved_kibble_interest() -> int:
 
 func get_boss_bounty(rat_id: String) -> int:
 	match rat_id:
-		"ironback_captain": return 45
-		"burrow": return 60
+		"ironback_captain": return 50
+		"burrow": return 75
 		"bristle": return 90
 		"monarch": return 150
 		"dusk": return 180

@@ -406,6 +406,94 @@ def test_bub_headless_sim():
     assert "Bub Acid, Corrosion, Brew, Midas, Meltdown, and art verified" in res.stdout
     print("[PASS] [new] Bub Acid/Brew/Midas headless integration validated.")
 
+
+def test_round2_economy_and_interest_gates():
+    mice = json.load(open(os.path.join(BASE_DIR, "content", "mice.json"), encoding="utf-8"))
+    rats = json.load(open(os.path.join(BASE_DIR, "content", "rats.json"), encoding="utf-8"))
+    camp = json.load(open(os.path.join(BASE_DIR, "content", "rounds", "campaign.json"), encoding="utf-8"))
+    rbe_map = {}
+    for k, v in mice.get("coats", mice).items():
+        if isinstance(v, dict) and "rbe" in v:
+            rbe_map[k] = v["rbe"]
+    for k, v in rats.get("rats", rats).items():
+        if isinstance(v, dict) and "rbe" in v:
+            rbe_map[k] = v["rbe"]
+
+    econ_src = open(os.path.join(BASE_DIR, "sim", "economy.gd"), encoding="utf-8").read()
+    import re
+    m_cap = re.search(r"var interest_cap:\s*int\s*=\s*(\d+)", econ_src)
+    m_rate = re.search(r"var interest_rate:\s*float\s*=\s*([0-9.]+)", econ_src)
+    assert m_cap and m_rate, "Could not parse interest_cap/interest_rate from sim/economy.gd"
+    interest_cap = int(m_cap.group(1))
+    interest_rate = float(m_rate.group(1))
+    assert 0.01 <= interest_rate <= 0.05, f"Interest rate {interest_rate} out of [1%, 5%] band"
+
+    rounds_dict = camp.get("rounds", camp)
+    total_pop = total_eor = total_noleak = total_interest_max = 0
+    for rnum in range(1, 41):
+        for g in rounds_dict.get(str(rnum), []):
+            ut = g.get("coat", g.get("rat", g.get("type", "rust")))
+            total_pop += int(g.get("count", 1)) * rbe_map.get(ut, 1)
+        total_eor += rnum
+        total_noleak += (8 + rnum)
+        total_interest_max += interest_cap
+    grand_max = total_pop + total_eor + total_noleak + total_interest_max
+    interest_share = total_interest_max / max(1, grand_max)
+    assert interest_share <= 0.125, f"Max interest share {interest_share:.3f} exceeds 12.5% ceiling"
+    print(f"[PASS] [15/18] Economy & interest cap validated (max R1-40 interest share = {interest_share*100:.1f}% <= 12.5%).")
+
+def test_round2_golden_bones_pacing():
+    dr = json.load(open(os.path.join(BASE_DIR, "content", "daily_rewards.json"), encoding="utf-8"))
+    ps = json.load(open(os.path.join(BASE_DIR, "content", "prestige_shop.json"), encoding="utf-8"))
+    cycle = dr["cycle_golden_bones"]
+    weekly_streak = sum(cycle)
+    assert weekly_streak == 14, f"Expected 7-day streak payout = 14 Golden Bones, got {weekly_streak}"
+    mythic_prices = sorted(it["price"] for it in ps["items"] if it["category"] == "mythic_skin")
+    hat_prices = sorted(it["price"] for it in ps["items"] if it["category"] == "hat")
+    assert len(mythic_prices) >= 4 and 24 <= mythic_prices[0] <= 30, f"First mythic skin price {mythic_prices} out of [24, 30] 2-week target"
+    assert all(8 <= p <= 12 for p in hat_prices), f"Hat prices {hat_prices} out of [8, 12] week-1 target"
+    # 14 days of daily streak (28) + ~4 normal map clears (4) = 32 bones -> first mythic skin (25-30) in ~11-14 days
+    two_week_casual = weekly_streak * 2 + 4
+    days_to_first_mythic = 14.0 * mythic_prices[0] / two_week_casual
+    assert 10.0 <= days_to_first_mythic <= 16.0, f"Days to first mythic skin = {days_to_first_mythic:.1f} (expected 10-16 days)"
+    print(f"[PASS] [16/18] Golden Bones 2-week mythic skin pacing validated (~{days_to_first_mythic:.1f} days to first mythic skin).")
+
+def test_round2_honey_dps_band():
+    import glob as _glob
+    other_1t = []
+    other_eff = []
+    honey_1t = honey_eff = 0.0
+    for p in sorted(_glob.glob(os.path.join(BASE_DIR, "content", "cats", "*.json"))):
+        if p.endswith("index.json"):
+            continue
+        d = json.load(open(p, encoding="utf-8"))
+        b = d.get("base", {})
+        cost = max(1, int(d.get("cost", 1)))
+        dmg = float(b.get("damage", 0))
+        pierce = int(b.get("pierce", 1))
+        cd = max(0.05, float(b.get("cooldown", 1.0)))
+        if dmg <= 0:
+            continue
+        d1k = (dmg / cd) / cost * 1000.0
+        e1k = (dmg * min(pierce, 4) / cd) / cost * 1000.0
+        if d["id"] == "honey":
+            honey_1t, honey_eff = d1k, e1k
+        else:
+            other_1t.append(d1k)
+            other_eff.append(e1k)
+    assert min(other_1t) <= honey_1t <= max(other_1t), f"Honey 1T DPS/1k {honey_1t:.2f} outside [{min(other_1t):.2f}, {max(other_1t):.2f}]"
+    assert min(other_eff) <= honey_eff <= max(other_eff), f"Honey Eff DPS/1k {honey_eff:.2f} outside [{min(other_eff):.2f}, {max(other_eff):.2f}]"
+    print(f"[PASS] [17/18] Honey DPS-per-cost validated (1T={honey_1t:.2f}, Eff={honey_eff:.2f} within combat cat band).")
+
+def test_round2_synergy_power_ceiling():
+    syn = json.load(open(os.path.join(BASE_DIR, "content", "synergies.json"), encoding="utf-8"))
+    for sid, sdata in syn.get("synergies", {}).items():
+        b = float(sdata.get("bonus_damage_ratio", 0.0))
+        c = float(sdata.get("chain_damage_ratio", 0.0))
+        peak = max(b, c)
+        assert 0.25 <= peak <= 0.40, f"Synergy {sid} peak ratio {peak} out of [0.25, 0.40] band"
+    print("[PASS] [18/18] Synergy power ceiling validated (all synergies in 25%-40% band).")
+
 if __name__ == "__main__":
     print("==================================================")
     print("   CLOWDER: ALLEY SIEGE -- BALANCE HARNESS CHECKS  ")
@@ -429,6 +517,10 @@ if __name__ == "__main__":
     test_atlas_headless_sim()
     test_bub_headless_sim()
     test_modifier_headless_sim()
+    test_round2_economy_and_interest_gates()
+    test_round2_golden_bones_pacing()
+    test_round2_honey_dps_band()
+    test_round2_synergy_power_ceiling()
     print("==================================================")
-    print("   ALL 14 BALANCE & ATLAS GATES PASSED CLEANLY    ")
+    print("   ALL 18 BALANCE & ATLAS GATES PASSED CLEANLY    ")
     print("==================================================")
