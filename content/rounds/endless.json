@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "hp_growth_per_wave": 0.075,
+  "speed_growth_per_wave": 0.015,
+  "max_speed_mult": 1.75,
+  "count_growth_per_wave": 0.04,
+  "max_count_mult": 2.2,
+  "spacing_min": 0.14,
+  "boss_every_n_waves": 5,
+  "tactical_every_n_waves": 3,
+  "rewards": {
+    "milestone_interval": 10,
+    "milestone_fishcoin_base": 15,
+    "milestone_fishcoin_step": 5,
+    "milestone_fishcoin_cap_per_run": 120,
+    "golden_bones_cap": 0
+  },
+  "boss_rotation": [
+    "burrow",
+    "bristle",
+    "monarch",
+    "dusk",
+    "matriarch"
+  ],
+  "wave_templates": [
+    [
+      {
+        "coat": "porcelain",
+        "count": 14,
+        "spacing": 0.42
+      },
+      {
+        "coat": "frost",
+        "count": 18,
+        "spacing": 0.3,
+        "plated": true
+      }
+    ],
+    [
+      {
+        "coat": "ink",
+        "count": 16,
+        "spacing": 0.36,
+        "shadow": true
+      },
+      {
+        "coat": "prism",
+        "count": 12,
+        "spacing": 0.45
+      }
+    ],
+    [
+      {
+        "coat": "marble",
+        "count": 16,
+        "spacing": 0.4
+      },
+      {
+        "coat": "iron",
+        "count": 20,
+        "spacing": 0.28,
+        "plated": true
+      }
+    ],
+    [
+      {
+        "coat": "soot",
+        "count": 22,
+        "spacing": 0.26
+      },
+      {
+        "coat": "porcelain",
+        "count": 16,
+        "spacing": 0.38,
+        "plated": true
+      }
+    ],
+    [
+      {
+        "coat": "sugar",
+        "count": 26,
+        "spacing": 0.22,
+        "shadow": true
+      },
+      {
+        "coat": "marble",
+        "count": 14,
+        "spacing": 0.4
+      }
+    ],
+    [
+      {
+        "coat": "prism",
+        "count": 18,
+        "spacing": 0.32,
+        "plated": true
+      },
+      {
+        "coat": "porcelain",
+        "count": 18,
+        "spacing": 0.35
+      }
+    ]
+  ]
+}

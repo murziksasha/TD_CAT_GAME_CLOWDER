@@ -16,6 +16,7 @@ const WorldDraw = preload("res://presentation/world_draw.gd")
 const ActorDraw = preload("res://presentation/actor_draw.gd")
 const CombatVfx = preload("res://presentation/vfx.gd")
 const PresentationAudio = preload("res://presentation/audio.gd")
+const PresentationAccessibility = preload("res://presentation/accessibility.gd")
 const ClowderLocalization = preload("res://presentation/localization.gd")
 const SimSaveManager = preload("res://sim/save_manager.gd")
 const AlmanacModal = preload("res://presentation/almanac_modal.gd")
@@ -43,6 +44,7 @@ const SettingsModal = preload("res://presentation/settings_modal.gd")
 const LeaderboardModal = preload("res://presentation/leaderboard_modal.gd")
 const CoopModal = preload("res://presentation/coop_modal.gd")
 const SimLeaderboardManager = preload("res://sim/leaderboard_manager.gd")
+const SimEndless = preload("res://sim/endless.gd")
 const NetworkManager = preload("res://network/network_manager.gd")
 
 # UI node references
@@ -203,6 +205,7 @@ var results_immunity_lbl: Label
 var results_coaching_lbl: Label
 var results_unlock_lbl: Label
 var results_retry_btn: Button
+var results_endless_btn: Button = null
 var results_map_btn: Button
 
 # Between-round removable-clutter card. Opening it never spends Kibble; only its
@@ -299,6 +302,7 @@ func _ready() -> void:
 	combat_vfx = CombatVfx.new()
 	presentation_audio = PresentationAudio.new()
 	presentation_audio.setup(self)
+	presentation_audio.set_music_state("menu")
 	_setup_balcony_camera()
 	_load_art()
 	_build_cat_dock()
@@ -373,8 +377,9 @@ func _load_sheet_or_static(stem: String, sheet_suffix: String = "_sheet") -> Tex
 func _get_text_scale_factor() -> float:
 	if save_mgr == null:
 		return 1.0
-	var pct := int(save_mgr.data.get("settings", {}).get("text_scale", 100))
-	return clampf(float(pct) / 100.0, 1.0, 1.5)
+	var s: Dictionary = save_mgr.data.get("settings", {})
+	var pct := int(s.get("ui_scale", s.get("text_scale", 100)))
+	return PresentationAccessibility.ui_scale_factor(pct)
 
 func _apply_wood_theme() -> void:
 	var scale_factor := _get_text_scale_factor()
@@ -804,9 +809,16 @@ func _setup_extended_ui() -> void:
 	res_btn_hbox.add_theme_constant_override("separation", 18)
 	res_vbox.add_child(res_btn_hbox)
 	
+	results_endless_btn = Button.new()
+	results_endless_btn.text = "♾️ Endless Mode"
+	results_endless_btn.custom_minimum_size = Vector2(155, 42)
+	results_endless_btn.visible = false
+	results_endless_btn.pressed.connect(_on_continue_endless)
+	res_btn_hbox.add_child(results_endless_btn)
+
 	results_retry_btn = Button.new()
 	results_retry_btn.text = "🔄 Retry Match"
-	results_retry_btn.custom_minimum_size = Vector2(160, 42)
+	results_retry_btn.custom_minimum_size = Vector2(150, 42)
 	results_retry_btn.pressed.connect(_on_results_retry)
 	res_btn_hbox.add_child(results_retry_btn)
 	
@@ -971,6 +983,27 @@ func _show_results_dialog(won: bool) -> void:
 		_daily_challenge_active = false
 		SimDailyRewards.record_daily_challenge_completed(save_mgr, int(Time.get_unix_time_from_system()))
 		save_mgr.save_profile()
+	if presentation_audio != null:
+		if won:
+			presentation_audio.play_victory()
+		else:
+			presentation_audio.play_defeat()
+	if results_endless_btn != null:
+		results_endless_btn.visible = won and not sim.endless_mode and testing_lab == null and current_mode != ALLEY_CRAWL_MODE
+	if not won and sim.endless_mode:
+		var e_cleared := sim.endless_rounds_cleared()
+		var used_cats: Array[String] = []
+		for t in sim.towers:
+			if not used_cats.has(t.cat_id):
+				used_cats.append(t.cat_id)
+		if lead_mgr != null:
+			lead_mgr.record_endless_run("AlleyKeeper", current_map_id, sim.current_round, sim.endless_start_round, used_cats, selected_loadout_hero_id, current_mode)
+		if save_mgr != null:
+			var rew := SimEndless.calculate_milestone_rewards(e_cleared, sim.endless_config)
+			var fc_rew := int(rew.get("fishcoin", 0))
+			if fc_rew > 0:
+				save_mgr.add_fishcoin(fc_rew)
+				save_mgr.save_profile()
 	if won:
 		results_title_lbl.text = "🏆 VICTORY — Alley Cleared!"
 		results_title_lbl.add_theme_color_override("font_color", Color(0.4, 1.0, 0.4))
@@ -1656,7 +1689,7 @@ func _setup_meta_screens() -> void:
 	daily_rewards_modal.setup(save_mgr)
 	daily_rewards_modal.visible = false
 	daily_rewards_modal.launch_daily_challenge.connect(_on_launch_daily_challenge)
-	daily_rewards_modal.rewards_claimed.connect(func(_r): _update_profile_badge(); _evaluate_and_toast_achievements(); if title_menu != null: title_menu.update_profile_display(save_mgr))
+	daily_rewards_modal.rewards_claimed.connect(func(_r): if presentation_audio != null: presentation_audio.play_daily_reward(); _update_profile_badge(); _evaluate_and_toast_achievements(); if title_menu != null: title_menu.update_profile_display(save_mgr))
 	$CanvasLayer/HUD.add_child(daily_rewards_modal)
 
 	achievements_modal = AchievementsModal.new()
@@ -1826,6 +1859,8 @@ func _start_match_from_loadout(p_map_id: String, p_mode: int, hero_id: String, t
 			if mode_select_btn.get_item_id(i) == p_mode:
 				mode_select_btn.selected = i
 				break
+	if presentation_audio != null:
+		presentation_audio.play_music_for_map(p_map_id)
 	_on_results_retry()
 
 func _close_all_modals() -> void:
@@ -1951,19 +1986,28 @@ func _toggle_title_menu() -> void:
 		_close_all_modals()
 		title_menu.update_profile_display(save_mgr)
 		title_menu.visible = true
+		if presentation_audio != null:
+			presentation_audio.set_music_state("menu")
 
 func _apply_comfort_settings() -> void:
 	if save_mgr == null:
 		return
 	var s: Dictionary = save_mgr.data.get("settings", {})
+	var rf := bool(s.get("reduce_flashing", s.get("vfx_reduced", false)))
 	if combat_vfx != null:
-		combat_vfx.reduced = bool(s.get("vfx_reduced", false))
+		combat_vfx.reduced = rf
+	if actor_drawer != null:
+		actor_drawer.reduce_flashing = rf
+		actor_drawer.colorblind_mode = PresentationAccessibility.normalize_colorblind_mode(str(s.get("colorblind_mode", "none")))
 	if world_drawer != null:
-		world_drawer.vfx_reduced = bool(s.get("vfx_reduced", false))
+		world_drawer.vfx_reduced = rf
+		world_drawer.high_contrast_path = bool(s.get("high_contrast_path", false))
+	if combat_vfx != null:
 		var shake := str(s.get("screen_shake", "low")).to_lower()
 		combat_vfx.shake_mode = 0 if shake == "off" else (2 if shake == "full" else 1)
+	PresentationAccessibility.apply_keybindings(s.get("keybindings", {}))
 	if presentation_audio != null:
-		presentation_audio.master_volume = float(s.get("audio_volume", 0.8))
+		presentation_audio.apply_settings(s)
 
 func _on_settings_modal_changed() -> void:
 	if save_mgr == null:
@@ -1977,6 +2021,16 @@ func _on_settings_modal_changed() -> void:
 			localization.setup(lang)
 			_refresh_language_ui()
 			_update_ui()
+
+func _on_continue_endless() -> void:
+	if sim == null or not sim.enter_endless_mode():
+		return
+	if results_modal != null:
+		results_modal.visible = false
+	if actor_drawer != null:
+		actor_drawer.match_end_state = ""
+	match_paused = false
+	_update_ui()
 
 func _on_results_retry() -> void:
 	if results_modal != null:
@@ -2202,6 +2256,8 @@ func _process(delta: float) -> void:
 		combat_vfx.advance(delta)
 		if world_camera != null:
 			world_camera.offset = combat_vfx.shake_offset
+	if presentation_audio != null:
+		presentation_audio.tick(delta)
 	_drain_presentation_log()
 	if kibble_toast_timer > 0.0:
 		kibble_toast_timer = maxf(0.0, kibble_toast_timer - delta)
@@ -2219,6 +2275,8 @@ func _update_boss_health_bar() -> void:
 			if active_boss == null or u.max_body_hp > active_boss.max_body_hp:
 				active_boss = u
 	if active_boss == null:
+		if boss_bar_panel.visible and presentation_audio != null:
+			presentation_audio.return_music_from_boss()
 		boss_bar_panel.visible = false
 		return
 	boss_bar_panel.visible = true
@@ -2386,8 +2444,10 @@ func _input(event: InputEvent) -> void:
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 			_handle_left_click(event.position)
-	elif event is InputEventKey and event.pressed:
-		if event.keycode == KEY_SPACE:
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if settings_modal != null and settings_modal.visible and settings_modal.is_listening_for_keybind():
+			return
+		if event.is_action_pressed("clowder_start_wave") or event.keycode == KEY_SPACE:
 			auto_start_timer = -1.0
 			_on_start_round_pressed()
 		elif event.keycode == KEY_P:
@@ -2400,24 +2460,37 @@ func _input(event: InputEvent) -> void:
 				_toggle_pause()
 		elif event.keycode == KEY_HOME:
 			_restore_balcony_view()
-		elif event.keycode == KEY_1:
+		elif event.is_action_pressed("clowder_speed_1"):
 			if feat_modal.visible:
 				_pick_feat_card(0)
 			else:
 				_set_speed(1)
-		elif event.keycode == KEY_2:
+		elif event.is_action_pressed("clowder_speed_2"):
 			if feat_modal.visible:
 				_pick_feat_card(1)
 			else:
 				_set_speed(2)
-		elif event.keycode == KEY_3:
+		elif event.is_action_pressed("clowder_speed_3"):
 			if feat_modal.visible:
 				_pick_feat_card(2)
 			else:
 				_set_speed(3)
-		elif event.keycode == KEY_Q:
+		elif event.is_action_pressed("clowder_cat_1"):
+			_on_dock_button_pressed("pip", false)
+		elif event.is_action_pressed("clowder_cat_2"):
+			_on_dock_button_pressed("nibs", false)
+		elif event.is_action_pressed("clowder_cat_3"):
+			_on_dock_button_pressed("pudding", false)
+		elif event.is_action_pressed("clowder_cat_4"):
+			_on_dock_button_pressed("biscuit", false)
+		elif event.is_action_pressed("clowder_upgrade"):
+			if selected_tower != null:
+				_upgrade_selected("A")
+		elif event.is_action_pressed("clowder_sell"):
+			_on_sell_selected()
+		elif event.is_action_pressed("clowder_hero_1"):
 			_trigger_hero_ability(1)
-		elif event.keycode == KEY_E:
+		elif event.is_action_pressed("clowder_hero_2"):
 			_trigger_hero_ability(2)
 
 func _handle_left_click(screen_pos: Vector2) -> void:
@@ -3500,3 +3573,7 @@ func _load_json(path: String) -> Dictionary:
 	if json.parse(text) == OK:
 		return json.data
 	return {}
+
+func _exit_tree() -> void:
+	if presentation_audio != null:
+		presentation_audio.cleanup()

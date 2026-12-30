@@ -2,6 +2,7 @@ class_name ActorDraw
 extends RefCounted
 
 const CosmeticOverlay = preload("res://presentation/cosmetic_overlay.gd")
+const PresentationAccessibility = preload("res://presentation/accessibility.gd")
 
 const CAT_COLORS := {
 	"pip": Color("e67d22"), "nibs": Color("343c47"), "pudding": Color("d9ecf7"),
@@ -35,6 +36,8 @@ func _get_badge_tex(role: String) -> Texture2D:
 	_badge_cache[role] = tex
 	return tex
 var hit_flashes: Dictionary = {}
+var colorblind_mode: String = "none"
+var reduce_flashing: bool = false
 var tower_springs: Dictionary = {}
 var match_end_state: String = "" # "", "victory", "defeat"
 
@@ -42,7 +45,7 @@ func trigger_tower_spring(tower_id: int) -> void:
 	tower_springs[tower_id] = 0.28
 
 func note_hit_flash(unit_id: int) -> void:
-	if unit_id < 0:
+	if unit_id < 0 or reduce_flashing:
 		return
 	var entry: Dictionary = hit_flashes.get(unit_id, {"timer": 0.0, "cooldown": 0.0})
 	if float(entry.get("cooldown", 0.0)) > 0.0:
@@ -258,10 +261,14 @@ func _draw_mouse(canvas: CanvasItem, pos: Vector2, unit, mice: Dictionary, flip:
 	var alpha := 0.50 if unit.is_shadow else 1.0
 	_draw_shadow(canvas, pos + Vector2(0, 6), 10.0 * scale)
 	_draw_sprite(canvas, mice.get(unit.unit_type), pos, height, flip, int(time * 7.0) % 4, alpha)
+	var cb_col: Color = PresentationAccessibility.get_coat_color(unit.unit_type, colorblind_mode)
 	if mice.get(unit.unit_type) == null:
-		var fallback_col: Color = COAT_COLORS.get(unit.unit_type, Color("d85b4a"))
+		var fallback_col := cb_col
 		fallback_col.a = alpha
 		canvas.draw_circle(pos, 11.0 * scale, fallback_col)
+	elif colorblind_mode != "none":
+		canvas.draw_arc(pos, 13.0 * scale, 0.0, TAU, 18, Color(cb_col, 0.92 * alpha), 2.5)
+	PresentationAccessibility.draw_immunity_pattern(canvas, pos, unit.unit_type, 12.0 * scale, colorblind_mode)
 	if unit.is_plated:
 		canvas.draw_arc(pos, 16 * scale, 0, TAU, 20, Color(0.91, 0.93, 0.95, alpha), 2.2)
 	if unit.is_shadow:
@@ -296,7 +303,7 @@ func _draw_mouse(canvas: CanvasItem, pos: Vector2, unit, mice: Dictionary, flip:
 		# Stone slab rim
 		canvas.draw_line(pos + Vector2(-6, -4), pos + Vector2(6, -4), Color(0.45, 0.52, 0.58, 0.7), 2.0)
 
-	if float(hit_flashes.get(unit.id, {}).get("timer", 0.0)) > 0.0:
+	if not reduce_flashing and float(hit_flashes.get(unit.id, {}).get("timer", 0.0)) > 0.0:
 		canvas.draw_circle(pos, 14.0 if not unit.is_rat else 38.0, Color(1.0, 1.0, 1.0, 0.55))
 	var srole := str(unit.special_role)
 	if not srole.is_empty():

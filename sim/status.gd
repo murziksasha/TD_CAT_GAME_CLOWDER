@@ -34,6 +34,9 @@ var knockback_window: float = 0.0
 var is_matriarch: bool = false
 var rat_type: String = ""
 
+func has_active_status() -> bool:
+	return freeze_time > 0.0 or stun_time > 0.0 or not slows.is_empty() or burn_time > 0.0 or corrosion_time > 0.0 or mark_time > 0.0 or hex_time > 0.0 or knockback_window > 0.0
+
 func setup(p_rat_type: String = "", p_is_matriarch: bool = false) -> void:
 	rat_type = p_rat_type
 	is_matriarch = p_is_matriarch

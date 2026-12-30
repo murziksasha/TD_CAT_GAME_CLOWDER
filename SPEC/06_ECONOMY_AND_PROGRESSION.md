@@ -170,3 +170,12 @@ To keep the in-match Kibble curve tight and prevent passive hoarding or a single
 | Synergies (Thermal / Voltaic / Ambush) | 45% / 40% / 35% | 35% / 35% / 30% | Keeps every synergy in a 25%–40% effective power band so no single duo dominates. |
 | Banner Mouse Speed Aura | +25% | +20% | Prevents stacked Banner mice from causing unfair sudden leaks on fast coats. |
 | Fishcoin Star Payout | 25 / new star | 25 / new star | 33 maps × 3 stars = 2,475 Fishcoin lifetime, matching the Fishcoin shop catalogue. |
+
+
+---
+
+## Round 3 Endless Mode & Rewards
+
+- **Data-Driven Scaling (`content/rounds/endless.json`, `sim/endless.gd`):** Continues past any mode's final round with deterministic wave selection, +7.5% compound HP growth per endless wave, +1.5%/wave speed growth capped at `1.75x`, count growth capped at `2.2x`, tactical squads every 3 waves, and rotating bosses every 5 waves (plated from wave +15).
+- **Anti-Farming Reward Policy:** Awards small Fishcoin only at every 10th endless round cleared (`15, 20, 25...` capped at `120 Fishcoin` per run) and strictly **0 Golden Bones** (`golden_bones_cap: 0`). Enforced by Balance Gate 19 in `tools/balance_runner.py`.
+- **Per-Map Endless Leaderboard (`sim/leaderboard_manager.gd`, `presentation/leaderboard_modal.gd`):** Persists top-10 per-map endless records (`best_round`, `endless_cleared`, `cats_used`, `hero`, `date`) and exposes a dedicated **Endless Records** tab alongside Top 100.

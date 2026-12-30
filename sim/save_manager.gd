@@ -148,6 +148,17 @@ func get_default_profile() -> Dictionary:
 			"text_scale": 100,
 			"colorblind_shapes": true,
 			"audio_volume": 0.8,
+			"audio_master_volume": 0.8,
+			"audio_music_volume": 0.65,
+			"audio_sfx_volume": 0.85,
+			"audio_master_muted": false,
+			"audio_music_muted": false,
+			"audio_sfx_muted": false,
+			"colorblind_mode": "none",
+			"ui_scale": 100,
+			"high_contrast_path": false,
+			"reduce_flashing": false,
+			"keybindings": {},
 			"language": "en"
 		},
 		"expansion_runs": {
@@ -269,6 +280,26 @@ func _migrate_profile_schema(loaded: Dictionary) -> Dictionary:
 		if medals[map_id] is Dictionary:
 			medals[map_id] = _migrate_dict(medals[map_id], blank_m)
 	merged["medals"] = medals
+	# Migrate legacy audio_volume -> audio_master_volume if master not explicitly saved
+	var raw_settings = loaded.get("settings", {})
+	if raw_settings is Dictionary and raw_settings.has("audio_volume") and not raw_settings.has("audio_master_volume"):
+		var legacy_vol := clampf(float(raw_settings.get("audio_volume", 0.8)), 0.0, 1.0)
+		merged["settings"]["audio_master_volume"] = legacy_vol
+		merged["settings"]["audio_volume"] = legacy_vol
+	# Migrate legacy text_scale -> ui_scale and vfx_reduced <-> reduce_flashing
+	if raw_settings is Dictionary:
+		if raw_settings.has("text_scale") and not raw_settings.has("ui_scale"):
+			merged["settings"]["ui_scale"] = clampi(int(raw_settings.get("text_scale", 100)), 80, 150)
+		merged["settings"]["ui_scale"] = clampi(int(merged["settings"].get("ui_scale", 100)), 80, 150)
+		merged["settings"]["text_scale"] = int(merged["settings"]["ui_scale"])
+		if raw_settings.has("vfx_reduced") and not raw_settings.has("reduce_flashing"):
+			merged["settings"]["reduce_flashing"] = bool(raw_settings.get("vfx_reduced", false))
+		var rf := bool(merged["settings"].get("reduce_flashing", false)) or bool(merged["settings"].get("vfx_reduced", false))
+		merged["settings"]["reduce_flashing"] = rf
+		merged["settings"]["vfx_reduced"] = rf
+		var cbm := str(merged["settings"].get("colorblind_mode", "none")).to_lower()
+		if not (cbm in ["none", "deuteranopia", "protanopia", "tritanopia"]):
+			merged["settings"]["colorblind_mode"] = "none"
 	return merged
 
 func load_profile() -> bool:

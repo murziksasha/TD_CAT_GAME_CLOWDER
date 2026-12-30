@@ -12,7 +12,7 @@ const steps = [];
 
 if (!godotOnly) {
   steps.push(
-    { name: "Balance & Atlas Harness (18 gates + Bub + Modifiers)", cmd: pythonBin, args: ["tools/balance_runner.py"] },
+    { name: "Balance & Atlas Harness (19 gates + Bub + Modifiers)", cmd: pythonBin, args: ["tools/balance_runner.py"] },
     { name: "Sunny Scripted Match Acceptance", cmd: pythonBin, args: ["tools/sunny_scripted_match.py"] },
     { name: "Grand Expansion Suite (Testing Lab & Alley Crawl)", cmd: "node", args: ["tools/run_expansion_tests.js"] }
   );
@@ -26,6 +26,9 @@ steps.push(
   { name: "Phase 4: New Maps, Enemies, Honey & Seasonal Sets (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_phase4_content.gd"] },
   { name: "Engagement: Achievements, Weekly Challenge & Tutorial (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_engagement.gd"] },
   { name: "Asset Loading & Sprite Sheet Check (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_assets.gd"] },
+  { name: "Round 3: Audio, Accessibility, Keybinds & Save Transfer (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_round3_settings_save.gd"] },
+  { name: "Performance Gate: Spatial Grid, Pooling & VFX Merge (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_perf_gate.gd"] },
+  { name: "Endless Mode: Scaling, Rewards & Per-Map Leaderboard (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_endless.gd"] },
   { name: "Godot Headless Parse & Boot Check", cmd: godotBin, args: ["--headless", "--path", ".", "--quit"] }
 );
 
