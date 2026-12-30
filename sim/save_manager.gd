@@ -184,6 +184,8 @@ func get_default_profile() -> Dictionary:
 			"high_contrast_path": false,
 			"reduce_flashing": false,
 			"keybindings": {},
+			"gamepad_bindings": {},
+			"gamepad_layout": "auto",
 			"language": "en"
 		},
 		"expansion_runs": {
@@ -322,6 +324,11 @@ func _migrate_profile_schema(loaded: Dictionary) -> Dictionary:
 		var rf := bool(merged["settings"].get("reduce_flashing", false)) or bool(merged["settings"].get("vfx_reduced", false))
 		merged["settings"]["reduce_flashing"] = rf
 		merged["settings"]["vfx_reduced"] = rf
+		var gpl := str(merged["settings"].get("gamepad_layout", "auto")).to_lower()
+		if not (gpl in ["auto", "xbox", "playstation"]):
+			merged["settings"]["gamepad_layout"] = "auto"
+		if not (merged["settings"].get("gamepad_bindings", {}) is Dictionary):
+			merged["settings"]["gamepad_bindings"] = {}
 		var cbm := str(merged["settings"].get("colorblind_mode", "none")).to_lower()
 		if not (cbm in ["none", "deuteranopia", "protanopia", "tritanopia"]):
 			merged["settings"]["colorblind_mode"] = "none"

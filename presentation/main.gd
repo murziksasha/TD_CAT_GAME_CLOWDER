@@ -17,6 +17,7 @@ const ActorDraw = preload("res://presentation/actor_draw.gd")
 const CombatVfx = preload("res://presentation/vfx.gd")
 const PresentationAudio = preload("res://presentation/audio.gd")
 const PresentationAccessibility = preload("res://presentation/accessibility.gd")
+const PresentationGamepadInput = preload("res://presentation/gamepad_input.gd")
 const ClowderLocalization = preload("res://presentation/localization.gd")
 const SimSaveManager = preload("res://sim/save_manager.gd")
 const AlmanacModal = preload("res://presentation/almanac_modal.gd")
@@ -136,6 +137,8 @@ var replay_mgr: SimReplayManager = null
 var replay_viewer: ReplayViewer = null
 var stats_modal: StatsModal = null
 var touch_helper: TouchInputHelper = TouchInputHelper.new()
+var gamepad_input: PresentationGamepadInput = PresentationGamepadInput.new()
+var gamepad_p2_cursor: PresentationGamepadInput = PresentationGamepadInput.new()
 var last_saved_replay_id: String = ""
 var replay_mode_active: bool = false
 var replay_paused: bool = false
@@ -1007,6 +1010,7 @@ func _show_results_dialog(won: bool) -> void:
 		return
 	results_modal.visible = true
 	MenuMotion.rebind(results_modal)
+	PresentationGamepadInput.setup_modal_focus(results_modal)
 	if actor_drawer != null:
 		actor_drawer.match_end_state = "victory" if won else "defeat"
 	if won and _daily_challenge_active and save_mgr != null:
@@ -2037,6 +2041,7 @@ func _open_map_select() -> void:
 		map_select_modal.refresh()
 		map_select_modal.visible = true
 		MenuMotion.rebind(map_select_modal)
+	PresentationGamepadInput.setup_modal_focus(map_select_modal)
 
 func _on_map_card_chosen(p_map_id: String, p_mode: int, p_modifier: String = "") -> void:
 	if p_mode == TESTING_LAB_MODE or p_mode == ALLEY_CRAWL_MODE:
@@ -2184,6 +2189,7 @@ func _open_shop(tab: String = "regular") -> void:
 		shop_modal._select_tab(tab)
 		WoodTheme.apply_to_tree(shop_modal, _get_text_scale_factor())
 		MenuMotion.rebind(shop_modal)
+	PresentationGamepadInput.setup_modal_focus(shop_modal)
 
 func _open_settings() -> void:
 	_close_all_modals()
@@ -2220,6 +2226,8 @@ func _apply_comfort_settings() -> void:
 		var shake := str(s.get("screen_shake", "low")).to_lower()
 		combat_vfx.shake_mode = 0 if shake == "off" else (2 if shake == "full" else 1)
 	PresentationAccessibility.apply_keybindings(s.get("keybindings", {}))
+	PresentationGamepadInput.apply_gamepad_bindings(s.get("gamepad_bindings", {}))
+	gamepad_input.layout_preference = PresentationGamepadInput.normalize_layout(str(s.get("gamepad_layout", "auto")))
 	if presentation_audio != null:
 		presentation_audio.apply_settings(s)
 
@@ -2473,6 +2481,7 @@ func _physics_process(_delta: float) -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
+	_poll_gamepad_sticks(delta)
 	_pan_camera(delta)
 	var vp := get_viewport()
 	if vp != null:
@@ -2652,6 +2661,13 @@ func _resume_from_pause() -> void:
 	_update_ui()
 
 func _input(event: InputEvent) -> void:
+	if gamepad_input.note_input_event(event):
+		queue_redraw()
+	if event is InputEventJoypadButton and event.pressed:
+		if settings_modal != null and settings_modal.visible and settings_modal.is_listening_for_keybind():
+			return
+		_handle_gamepad_button(event)
+		return
 	if event is InputEventMouseMotion:
 		mouse_pos = _screen_to_world(event.position)
 		if world_camera != null and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0:
@@ -3461,6 +3477,7 @@ func _draw() -> void:
 	if combat_vfx != null:
 		combat_vfx.draw(self)
 	_draw_placement_preview()
+	_draw_gamepad_overlay()
 	if placing_cat_id != "" and not is_placing_hero:
 		var syn_links := SimSynergies.get_placement_synergy_links(placing_cat_id, mouse_pos, sim.towers, 140.0)
 		for lnk in syn_links:
@@ -3809,3 +3826,130 @@ func _load_json(path: String) -> Dictionary:
 func _exit_tree() -> void:
 	if presentation_audio != null:
 		presentation_audio.cleanup()
+
+func _poll_gamepad_sticks(delta: float) -> void:
+	if gamepad_input.last_device != "gamepad":
+		return
+	var joy_id := gamepad_input.active_joy_device
+	var lx := Input.get_joy_axis(joy_id, JOY_AXIS_LEFT_X)
+	var ly := Input.get_joy_axis(joy_id, JOY_AXIS_LEFT_Y)
+	var stick := Vector2(lx, ly)
+	if gamepad_input.radial_open:
+		var chosen := gamepad_input.select_radial_from_stick(stick)
+		if chosen != "":
+			queue_redraw()
+	elif stick.length() >= 0.18:
+		gamepad_input.move_analog(stick, delta)
+		mouse_pos = gamepad_input.cursor_pos
+		queue_redraw()
+	if coop_mode_active:
+		var p2_joy := 1 if Input.get_connected_joypads().size() > 1 else -1
+		if p2_joy >= 0:
+			var p2_stick := Vector2(Input.get_joy_axis(p2_joy, JOY_AXIS_LEFT_X), Input.get_joy_axis(p2_joy, JOY_AXIS_LEFT_Y))
+			if p2_stick.length() >= 0.18:
+				gamepad_p2_cursor.move_analog(p2_stick, delta)
+				queue_redraw()
+
+func _handle_gamepad_button(event: InputEventJoypadButton) -> void:
+	var is_p2 := coop_mode_active and event.device != gamepad_input.active_joy_device
+	if is_p2:
+		coop_current_player = 2
+		mouse_pos = gamepad_p2_cursor.cursor_pos
+	elif coop_mode_active:
+		coop_current_player = 1
+		mouse_pos = gamepad_input.cursor_pos
+	else:
+		mouse_pos = gamepad_input.cursor_pos
+	if _any_modal_open():
+		if event.is_action_pressed("clowder_gp_cancel"):
+			_cancel_placement_or_selection()
+		return
+	if event.is_action_pressed("clowder_gp_radial"):
+		if gamepad_input.radial_open:
+			var picked := gamepad_input.close_radial()
+			if picked != "":
+				_on_dock_button_pressed(picked, false)
+		else:
+			var cats: Array[String] = ["pip", "nibs", "pudding", "biscuit", "sable", "nim", "goldie", "miso"]
+			gamepad_input.open_radial(cats, placing_cat_id)
+		queue_redraw()
+	elif event.is_action_pressed("clowder_gp_prev_cat"):
+		var prev_c := gamepad_input.cycle_cat(-1)
+		if prev_c != "":
+			_on_dock_button_pressed(prev_c, false)
+	elif event.is_action_pressed("clowder_gp_next_cat"):
+		var next_c := gamepad_input.cycle_cat(1)
+		if next_c != "":
+			_on_dock_button_pressed(next_c, false)
+	elif event.is_action_pressed("clowder_gp_confirm"):
+		if gamepad_input.radial_open:
+			var picked := gamepad_input.close_radial()
+			if picked != "":
+				_on_dock_button_pressed(picked, false)
+		else:
+			var cur := gamepad_p2_cursor if is_p2 else gamepad_input
+			cur.snap_to_grid()
+			mouse_pos = cur.cursor_pos
+			_handle_left_click(cur.cursor_pos)
+	elif event.is_action_pressed("clowder_gp_cancel"):
+		if gamepad_input.radial_open:
+			gamepad_input.close_radial()
+			queue_redraw()
+		else:
+			_cancel_placement_or_selection()
+	elif event.is_action_pressed("clowder_gp_upgrade"):
+		if selected_tower != null:
+			_upgrade_selected("A")
+	elif event.is_action_pressed("clowder_gp_sell"):
+		_on_sell_selected()
+	elif event.is_action_pressed("clowder_gp_target"):
+		if selected_tower != null:
+			_on_cycle_target_priority()
+	elif event.is_action_pressed("clowder_gp_start_wave"):
+		auto_start_timer = -1.0
+		_on_start_round_pressed()
+	elif event.is_action_pressed("clowder_gp_speed"):
+		var next_spd := 1 if game_speed >= 3 else (game_speed + 1)
+		_set_speed(next_spd)
+	elif event.is_action_pressed("clowder_gp_hero_1"):
+		_trigger_hero_ability(1)
+	elif event.is_action_pressed("clowder_gp_hero_2"):
+		_trigger_hero_ability(2)
+	elif event.is_action_pressed("clowder_gp_trick"):
+		if sim != null and not selected_loadout_tricks.is_empty():
+			_on_trick_button_pressed(str(selected_loadout_tricks[0]))
+	elif event.is_action_pressed("clowder_gp_pause"):
+		_toggle_pause()
+
+func _any_modal_open() -> bool:
+	for m in [title_menu, map_select_modal, loadout_modal, pause_modal, settings_modal, shop_modal, results_modal, coop_modal, leaderboard_modal, almanac_modal, insights_modal]:
+		if m != null and m.visible:
+			return true
+	return false
+
+func _draw_gamepad_overlay() -> void:
+	if gamepad_input == null:
+		return
+	var lay := gamepad_input.effective_layout()
+	var s: Dictionary = save_mgr.data.get("settings", {}) if save_mgr != null else {}
+	var kb: Dictionary = s.get("keybindings", {})
+	var gp: Dictionary = s.get("gamepad_bindings", {})
+	if gamepad_input.last_device == "gamepad":
+		gamepad_input.draw_cursor_and_radial(self, Color(0.2, 0.85, 0.95), "P1")
+		if coop_mode_active:
+			gamepad_p2_cursor.draw_cursor_and_radial(self, Color(1.0, 0.55, 0.15), "P2")
+	# Dynamic bottom-left prompt strip switching between keyboard & gamepad glyphs
+	if not _any_modal_open():
+		var is_gp := gamepad_input.last_device == "gamepad"
+		var prompts := [
+			[PresentationGamepadInput.prompt_for_action("clowder_gp_start_wave", gamepad_input.last_device, lay, kb, gp), "Wave"],
+			[PresentationGamepadInput.prompt_for_action("clowder_gp_upgrade", gamepad_input.last_device, lay, kb, gp), "Upgrade"],
+			[PresentationGamepadInput.prompt_for_action("clowder_gp_sell", gamepad_input.last_device, lay, kb, gp), "Sell"],
+			[PresentationGamepadInput.prompt_for_action("clowder_gp_target", gamepad_input.last_device, lay, kb, gp), "Target"]
+		]
+		var px := 16.0
+		var py := 608.0
+		for pair in prompts:
+			var lbl := "%s %s" % [pair[0], pair[1]]
+			PresentationGamepadInput.draw_prompt_badge(self, Vector2(px, py), lbl, JOY_BUTTON_A if is_gp else -1, lay)
+			px += maxf(68.0, float(lbl.length()) * 7.8 + 18.0)

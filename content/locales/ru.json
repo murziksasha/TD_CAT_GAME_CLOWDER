@@ -292,5 +292,14 @@
   "stats.wins_chart": "Победы по сложности",
   "stats.cats_chart": "Урон по котам",
   "stats.mice_chart": "Лопнувшие мыши по типам",
-  "touch.long_press_hint": "Удерживайте кота для подробностей; сведите пальцы для масштаба."
+  "touch.long_press_hint": "Удерживайте кота для подробностей; сведите пальцы для масштаба.",
+  "settings.gamepad_layout": "Подсказки геймпада",
+  "settings.gamepad_rebind": "Настройка геймпада",
+  "settings.gamepad_reset": "Сбросить геймпад",
+  "gamepad.radial_title": "Выбор кота",
+  "gamepad.prompt_place": "Поставить",
+  "gamepad.prompt_wave": "Старт волны",
+  "gamepad.prompt_upgrade": "Улучшить",
+  "gamepad.prompt_sell": "Продать",
+  "gamepad.prompt_target": "Цель"
 }

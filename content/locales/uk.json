@@ -292,5 +292,14 @@
   "stats.wins_chart": "Перемоги за складністю",
   "stats.cats_chart": "Найбільша шкода котів",
   "stats.mice_chart": "Луснуті миші за типом",
-  "touch.long_press_hint": "Утримуйте кота для деталей; зведіть пальці для масштабу."
+  "touch.long_press_hint": "Утримуйте кота для деталей; зведіть пальці для масштабу.",
+  "settings.gamepad_layout": "Підказки геймпада",
+  "settings.gamepad_rebind": "Керування геймпадом",
+  "settings.gamepad_reset": "Скинути геймпад",
+  "gamepad.radial_title": "Вибір кота",
+  "gamepad.prompt_place": "Поставити",
+  "gamepad.prompt_wave": "Старт хвилі",
+  "gamepad.prompt_upgrade": "Покращити",
+  "gamepad.prompt_sell": "Продати",
+  "gamepad.prompt_target": "Ціль"
 }
