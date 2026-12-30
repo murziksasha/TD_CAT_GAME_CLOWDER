@@ -319,5 +319,10 @@
   "mode.boss_rush_desc": "Fight all 6 bosses back-to-back with scaled Kibble and sim-tick split timing.",
   "boss_rush.build_phase": "Build Phase",
   "boss_rush.splits": "Boss Splits",
-  "boss_rush.first_clear": "First-Clear Bonus"
+  "boss_rush.first_clear": "First-Clear Bonus",
+  "quests.title": "Daily Quests",
+  "quests.reroll": "Reroll",
+  "quests.claim": "Claim",
+  "quests.all_bonus": "Claim 3/3 Bonus (+1 Golden Bone)",
+  "quests.completed": "Completed"
 }

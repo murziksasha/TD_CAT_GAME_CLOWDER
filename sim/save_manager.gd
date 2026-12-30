@@ -198,6 +198,12 @@ func get_default_profile() -> Dictionary:
 			"seasons": {}
 		},
 		"boss_rush_clears": [],
+		"daily_quests": {
+			"utc_date": "",
+			"rerolls_used": 0,
+			"all_bonus_claimed": false,
+			"slots": []
+		},
 		"current_match": null
 	}
 

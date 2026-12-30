@@ -319,5 +319,10 @@
   "mode.boss_rush_desc": "Победите всех 6 боссов подряд с растущим кормом и точным таймером сплитов.",
   "boss_rush.build_phase": "Фаза подготовки",
   "boss_rush.splits": "Сплиты боссов",
-  "boss_rush.first_clear": "Бонус первого прохождения"
+  "boss_rush.first_clear": "Бонус первого прохождения",
+  "quests.title": "Ежедневные квесты",
+  "quests.reroll": "Заменить",
+  "quests.claim": "Забрать",
+  "quests.all_bonus": "Бонус 3/3 (+1 Золотая кость)",
+  "quests.completed": "Выполнено"
 }

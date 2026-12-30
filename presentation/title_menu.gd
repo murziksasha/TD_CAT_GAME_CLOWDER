@@ -11,6 +11,7 @@ signal build_alley_pressed
 signal daily_rewards_pressed
 signal weekly_challenge_pressed
 signal event_pressed
+signal daily_quests_pressed
 signal achievements_pressed
 signal almanac_pressed
 signal insights_pressed

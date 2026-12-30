@@ -445,7 +445,8 @@ def test_round2_economy_and_interest_gates():
     print(f"[PASS] [15/18] Economy & interest cap validated (max R1-40 interest share = {interest_share*100:.1f}% <= 12.5%).")
 
 def test_round2_golden_bones_pacing()
-    test_round5_boss_rush_gate():
+    test_round5_boss_rush_gate()
+    test_round5_daily_quests_pacing():
     dr = json.load(open(os.path.join(BASE_DIR, "content", "daily_rewards.json"), encoding="utf-8"))
     ps = json.load(open(os.path.join(BASE_DIR, "content", "prestige_shop.json"), encoding="utf-8"))
     cycle = dr["cycle_golden_bones"]
@@ -570,6 +571,23 @@ def test_round5_boss_rush_gate():
     assert 1 <= br["first_clear_golden_bones"] <= 5, f"Boss Rush first-clear GB {br['first_clear_golden_bones']} out of [1, 5] band"
     assert br["max_first_clear_maps_gb"] <= 10, f"Boss Rush max first-clear GB maps exceeds 10"
     print("[PASS] [new] Round 5 Boss Rush stage scaling & reward caps validated.")
+
+
+def test_round5_daily_quests_pacing():
+    dq = json.load(open(os.path.join(BASE_DIR, "content", "daily_quests.json"), encoding="utf-8"))
+    dr = json.load(open(os.path.join(BASE_DIR, "content", "daily_rewards.json"), encoding="utf-8"))
+    ps = json.load(open(os.path.join(BASE_DIR, "content", "prestige_shop.json"), encoding="utf-8"))
+    assert dq["quests_per_day"] == 3, "Expected 3 daily quests per day"
+    assert dq["max_rerolls_per_day"] == 1, "Expected 1 daily quest reroll per day"
+    assert len(dq["pool"]) >= 10, "Expected at least 10 quests in daily pool"
+    gb_per_day = dq["all_complete_golden_bones"]
+    assert gb_per_day <= 1, f"Daily quest all-complete GB ({gb_per_day}) exceeds 1/day cap"
+    weekly_streak = sum(dr["cycle_golden_bones"])
+    # Typical active player completes 3/3 quests ~4-5 days/week -> 14 + 4..5 + 3(weekly) = ~21-22 GB/week -> first mythic (25-28 GB) in ~10-14 days
+    mythic_min = min(it["price"] for it in ps["items"] if it["category"] == "mythic_skin")
+    days_to_first_mythic = mythic_min / ((weekly_streak + gb_per_day * 5) / 7.0)
+    assert 8.0 <= days_to_first_mythic <= 16.0, f"First mythic target {days_to_first_mythic:.1f} days out of ~2-week [8, 16] window"
+    print(f"[PASS] [new] Round 5 Daily Quests & combined Golden Bones pacing validated (~{days_to_first_mythic:.1f} days to first mythic).")
 
 if __name__ == "__main__":
     print("==================================================")

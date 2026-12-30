@@ -319,5 +319,10 @@
   "mode.boss_rush_desc": "Переможіть усіх 6 босів поспіль зі зростаючим кормом і точним таймером сплітів.",
   "boss_rush.build_phase": "Фаза підготовки",
   "boss_rush.splits": "Спліти босів",
-  "boss_rush.first_clear": "Бонус першого проходження"
+  "boss_rush.first_clear": "Бонус першого проходження",
+  "quests.title": "Щоденні квести",
+  "quests.reroll": "Замінити",
+  "quests.claim": "Забрати",
+  "quests.all_bonus": "Бонус 3/3 (+1 Золота кістка)",
+  "quests.completed": "Виконано"
 }
