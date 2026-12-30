@@ -17,6 +17,7 @@ var active_tab: String = "top100"
 var tab_top_btn: Button = null
 var tab_endless_btn: Button = null
 var tab_coop_btn: Button = null
+var tab_boss_rush_btn: Button = null
 var th_box: HBoxContainer = null
 
 func setup(p_lead_mgr: SimLeaderboardManager) -> void:
@@ -94,6 +95,15 @@ func _build_ui() -> void:
 		refresh()
 	)
 	tab_hbox.add_child(tab_coop_btn)
+
+	tab_boss_rush_btn = Button.new()
+	tab_boss_rush_btn.text = "👑 Boss Rush"
+	tab_boss_rush_btn.custom_minimum_size = Vector2(130, 32)
+	tab_boss_rush_btn.pressed.connect(func():
+		active_tab = "boss_rush"
+		refresh()
+	)
+	tab_hbox.add_child(tab_boss_rush_btn)
 
 	# 2. Player summary
 	player_rank_summary_lbl = Label.new()
@@ -206,6 +216,25 @@ func _rebuild_headers() -> void:
 		return
 	for c in th_box.get_children():
 		c.queue_free()
+	if active_tab == "boss_rush":
+		var br_rows := lead_mgr.get_boss_rush_top("")
+		if br_rows.is_empty():
+			var empty_br := Label.new()
+			empty_br.text = "No Boss Rush runs recorded yet."
+			table_vbox.add_child(empty_br)
+		else:
+			for entry in br_rows:
+				var rbox := HBoxContainer.new()
+				_add_table_cell(rbox, "#%d" % int(entry.get("rank", 1)), 50, Color(0.95, 0.85, 0.4))
+				_add_table_cell(rbox, str(entry.get("name", "Keeper")), 140, Color(1.0, 0.8, 0.4))
+				_add_table_cell(rbox, str(entry.get("hero", "")).capitalize(), 80, Color(0.9, 0.9, 0.95))
+				_add_table_cell(rbox, str(entry.get("map", "")), 150, Color(0.85, 0.85, 0.9))
+				_add_table_cell(rbox, "%.1fs" % float(entry.get("seconds", 0.0)), 90, Color(0.5, 0.95, 0.85))
+				_add_table_cell(rbox, "%d/6" % int(entry.get("stages_cleared", 0)), 60, Color(0.85, 0.95, 0.85))
+				_add_table_cell(rbox, str(entry.get("score", 0)), 80, Color(1.0, 0.9, 0.4))
+				_add_table_cell(rbox, str(entry.get("date", "")), 70, Color(0.7, 0.7, 0.75))
+				table_vbox.add_child(rbox)
+		return
 	if active_tab == "coop":
 		var coop_rows := lead_mgr.get_coop_top_100("")
 		if coop_rows.is_empty():

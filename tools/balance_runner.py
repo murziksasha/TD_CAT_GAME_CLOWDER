@@ -444,7 +444,8 @@ def test_round2_economy_and_interest_gates():
     assert interest_share <= 0.125, f"Max interest share {interest_share:.3f} exceeds 12.5% ceiling"
     print(f"[PASS] [15/18] Economy & interest cap validated (max R1-40 interest share = {interest_share*100:.1f}% <= 12.5%).")
 
-def test_round2_golden_bones_pacing():
+def test_round2_golden_bones_pacing()
+    test_round5_boss_rush_gate():
     dr = json.load(open(os.path.join(BASE_DIR, "content", "daily_rewards.json"), encoding="utf-8"))
     ps = json.load(open(os.path.join(BASE_DIR, "content", "prestige_shop.json"), encoding="utf-8"))
     cycle = dr["cycle_golden_bones"]
@@ -556,6 +557,19 @@ def test_round4_roster_dps_band():
     assert "ability_1" in clover["active_abilities"] and "ability_2" in clover["active_abilities"]
     print(f"[PASS] [20/20] Round 4 roster DPS-per-cost validated (cinder 1T={r4_stats['cinder'][0]:.2f}, vesper 1T={r4_stats['vesper'][0]:.2f}, clover 1T={c_1t:.2f}).")
 
+
+
+def test_round5_boss_rush_gate():
+    br = json.load(open(os.path.join(BASE_DIR, "content", "rounds", "boss_rush.json"), encoding="utf-8"))
+    rats = json.load(open(os.path.join(BASE_DIR, "content", "rats.json"), encoding="utf-8")).get("rats", {})
+    stages = br.get("stages", [])
+    assert len(stages) == 6, f"Expected 6 Boss Rush stages, got {len(stages)}"
+    for st in stages:
+        assert st["boss_id"] in rats, f"Boss Rush stage boss {st['boss_id']} missing from content/rats.json"
+    assert br["fishcoin_reward_cap"] <= 150, f"Boss Rush Fishcoin cap {br['fishcoin_reward_cap']} exceeds 150 anti-farm ceiling"
+    assert 1 <= br["first_clear_golden_bones"] <= 5, f"Boss Rush first-clear GB {br['first_clear_golden_bones']} out of [1, 5] band"
+    assert br["max_first_clear_maps_gb"] <= 10, f"Boss Rush max first-clear GB maps exceeds 10"
+    print("[PASS] [new] Round 5 Boss Rush stage scaling & reward caps validated.")
 
 if __name__ == "__main__":
     print("==================================================")

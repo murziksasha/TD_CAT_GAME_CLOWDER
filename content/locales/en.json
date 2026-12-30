@@ -314,5 +314,10 @@
   "event.preview_setting": "Seasonal Event Preview",
   "event.challenge_btn": "Play Festival Challenge",
   "event.cosmetic.santa_cap": "Lantern Festival Cap",
-  "event.cosmetic.lantern_scarf": "Winter Lantern Scarf"
+  "event.cosmetic.lantern_scarf": "Winter Lantern Scarf",
+  "mode.boss_rush": "Boss Rush",
+  "mode.boss_rush_desc": "Fight all 6 bosses back-to-back with scaled Kibble and sim-tick split timing.",
+  "boss_rush.build_phase": "Build Phase",
+  "boss_rush.splits": "Boss Splits",
+  "boss_rush.first_clear": "First-Clear Bonus"
 }

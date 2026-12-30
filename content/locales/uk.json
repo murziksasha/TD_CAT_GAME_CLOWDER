@@ -314,5 +314,10 @@
   "event.preview_setting": "Перегляд сезонної події",
   "event.challenge_btn": "Грати святковий виклик",
   "event.cosmetic.santa_cap": "Святкова шапка ліхтарів",
-  "event.cosmetic.lantern_scarf": "Зимовий шарф ліхтарів"
+  "event.cosmetic.lantern_scarf": "Зимовий шарф ліхтарів",
+  "mode.boss_rush": "Натиск босів",
+  "mode.boss_rush_desc": "Переможіть усіх 6 босів поспіль зі зростаючим кормом і точним таймером сплітів.",
+  "boss_rush.build_phase": "Фаза підготовки",
+  "boss_rush.splits": "Спліти босів",
+  "boss_rush.first_clear": "Бонус першого проходження"
 }

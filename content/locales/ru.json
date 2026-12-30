@@ -314,5 +314,10 @@
   "event.preview_setting": "Предпросмотр сезонного события",
   "event.challenge_btn": "Играть праздничное испытание",
   "event.cosmetic.santa_cap": "Праздничная шапка фонарей",
-  "event.cosmetic.lantern_scarf": "Зимний шарф фонарей"
+  "event.cosmetic.lantern_scarf": "Зимний шарф фонарей",
+  "mode.boss_rush": "Натиск боссов",
+  "mode.boss_rush_desc": "Победите всех 6 боссов подряд с растущим кормом и точным таймером сплитов.",
+  "boss_rush.build_phase": "Фаза подготовки",
+  "boss_rush.splits": "Сплиты боссов",
+  "boss_rush.first_clear": "Бонус первого прохождения"
 }

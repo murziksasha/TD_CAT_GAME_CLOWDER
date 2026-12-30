@@ -197,6 +197,7 @@ func get_default_profile() -> Dictionary:
 			"last_seen_unix_utc": 0,
 			"seasons": {}
 		},
+		"boss_rush_clears": [],
 		"current_match": null
 	}
 

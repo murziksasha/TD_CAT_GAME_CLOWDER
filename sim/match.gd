@@ -13,6 +13,7 @@ const SimUnit = preload("res://sim/unit.gd")
 const SimProjectile = preload("res://sim/projectile.gd")
 const SimSpatialGrid = preload("res://sim/spatial_grid.gd")
 const SimEndless = preload("res://sim/endless.gd")
+const SimBossRush = preload("res://sim/boss_rush.gd")
 
 var tick_counter: int = 0
 var mode: int = SimConstants.GameMode.SUNNY
@@ -40,6 +41,7 @@ var match_lost: bool = false
 var economy: SimEconomy
 var replay: SimReplay
 var coop: SimCoop = SimCoop.new()
+var boss_rush: SimBossRush = SimBossRush.new()
 var random: RandomNumberGenerator
 
 var towers: Array[SimTower] = []

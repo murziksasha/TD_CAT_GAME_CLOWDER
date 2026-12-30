@@ -28,6 +28,7 @@ static func mode_to_key(mode: int) -> String:
 	match mode:
 		SimConstants.GameMode.SUNNY: return "sunny"
 		SimConstants.GameMode.SPRINT: return "sprint"
+		SimConstants.GameMode.BOSS_RUSH: return "boss_rush"
 		SimConstants.GameMode.ALLEY: return "alley"
 		SimConstants.GameMode.NIGHT: return "night"
 		SimConstants.GameMode.LAST_WHISKER: return "last_whisker"

@@ -42,7 +42,8 @@ enum GameMode {
 	NIGHT = 2,
 	LAST_WHISKER = 3,
 	BARE_PAW = 4,
-	SPRINT = 7
+	SPRINT = 7,
+	BOSS_RUSH = 8
 }
 
 const TICK_RATE: float = 30.0

@@ -2,12 +2,15 @@
 class_name SimLeaderboardManager
 extends RefCounted
 
+const SimBossRush = preload("res://sim/boss_rush.gd")
+
 const SAVE_PATH: String = "user://leaderboards.json"
 const SALT: String = "clowder_whiskers_deterministic_salt_v1"
 
 var entries: Array[Dictionary] = []
 var endless_records: Dictionary = {}
-var coop_records: Array[Dictionary] = [] # map_id -> Array[Dictionary]
+var coop_records: Array[Dictionary] = []
+var boss_rush_records: Array[Dictionary] = [] # map_id -> Array[Dictionary]
 var save_path_override: String = ""
 
 func _init() -> void:
@@ -134,6 +137,12 @@ func load_leaderboard() -> bool:
 		for cr in raw_coop:
 			if cr is Dictionary:
 				coop_records.append(cr)
+	var raw_br = parsed.get("boss_rush_records", [])
+	if raw_br is Array:
+		boss_rush_records.clear()
+		for br in raw_br:
+			if br is Dictionary:
+				boss_rush_records.append(br)
 	var raw_endless = parsed.get("endless_records", {})
 	if raw_endless is Dictionary:
 		for mk in raw_endless.keys():
@@ -164,7 +173,8 @@ func save_leaderboard() -> bool:
 		"checksum": checksum,
 		"payload": entries,
 		"endless_records": endless_records,
-		"coop_records": coop_records
+		"coop_records": coop_records,
+		"boss_rush_records": boss_rush_records
 	}
 
 	var file = FileAccess.open(_lb_path(), FileAccess.WRITE)
@@ -366,5 +376,56 @@ func get_coop_top_100(map_filter: String = "") -> Array[Dictionary]:
 	for i in range(filtered.size()):
 		var copy := filtered[i].duplicate()
 		copy["rank"] = i + 1
+		out.append(copy)
+	return out
+
+func record_boss_rush_run(
+	player_name: String,
+	map_id: String,
+	stages_cleared: int,
+	total_ticks: int,
+	remaining_lives: int,
+	won: bool,
+	splits: Array,
+	hero_id: String = "mittens",
+	date_str: String = ""
+) -> Dictionary:
+	var score := SimBossRush.calculate_score(stages_cleared, total_ticks, remaining_lives, won)
+	var rec_date := date_str if not date_str.is_empty() else Time.get_date_string_from_system(true)
+	var entry := {
+		"name": player_name if not player_name.is_empty() else "AlleyKeeper",
+		"hero": hero_id if not hero_id.is_empty() else "mittens",
+		"map": map_id,
+		"stages_cleared": stages_cleared,
+		"total_ticks": total_ticks,
+		"seconds": snappedf(float(total_ticks) / 30.0, 0.1),
+		"splits": splits.duplicate(true),
+		"won": won,
+		"score": score,
+		"date": rec_date
+	}
+	boss_rush_records.append(entry)
+	boss_rush_records.sort_custom(func(a, b):
+		if int(a.get("score", 0)) != int(b.get("score", 0)):
+			return int(a.get("score", 0)) > int(b.get("score", 0))
+		return int(a.get("total_ticks", 999999)) < int(b.get("total_ticks", 999999))
+	)
+	if boss_rush_records.size() > 50:
+		boss_rush_records = boss_rush_records.slice(0, 50)
+	var rank := -1
+	for i in range(boss_rush_records.size()):
+		if boss_rush_records[i] == entry:
+			rank = i + 1
+			break
+	save_leaderboard()
+	return {"score": score, "rank": rank}
+
+func get_boss_rush_top(map_filter: String = "") -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item in boss_rush_records:
+		if map_filter != "" and str(item.get("map", "")) != map_filter:
+			continue
+		var copy := item.duplicate(true)
+		copy["rank"] = out.size() + 1
 		out.append(copy)
 	return out
