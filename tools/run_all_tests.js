@@ -36,6 +36,7 @@ steps.push(
   { name: "Round 4: 3-Locale Parity (EN / UK / RU) (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_locale_parity.gd"] },
   { name: "Round 4: Touch Input Gestures & Hit Targets (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_touch_input.gd"] },
   { name: "Round 5: Gamepad Input, Prompts, Rebinding & Modal Focus (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_gamepad.gd"] },
+  { name: "Round 5: Local Co-op Determinism, Replay Hash & Leaderboard (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_coop.gd"] },
   { name: "Godot Headless Parse & Boot Check", cmd: godotBin, args: ["--headless", "--path", ".", "--quit"] }
 );
 

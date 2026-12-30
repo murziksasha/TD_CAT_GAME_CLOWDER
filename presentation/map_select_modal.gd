@@ -7,6 +7,7 @@ const WoodTheme = preload("res://presentation/wood_theme.gd")
 const ClowderLocalization = preload("res://presentation/localization.gd")
 
 signal map_mode_selected(map_id: String, mode: int, modifier_id: String)
+signal coop_map_selected(map_id: String, mode: int, modifier_id: String)
 signal story_pressed
 signal closed
 
@@ -401,3 +402,6 @@ func refresh() -> void:
 		play_btn.custom_minimum_size = Vector2(0, 26)
 		play_btn.pressed.connect(_on_play_pressed.bind(map_id))
 		cv.add_child(play_btn)
+
+func _get_selected_modifier() -> String:
+	return selected_modifier if "selected_modifier" in self else ""

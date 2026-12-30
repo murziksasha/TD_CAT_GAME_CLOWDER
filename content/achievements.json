@@ -159,6 +159,30 @@
       "category": "onboarding",
       "reward_fishcoin": 15,
       "reward_cosmetic": ""
+    },
+    {
+      "id": "coop_first_win",
+      "title": "Paw in Paw",
+      "description": "Win a Local Co-op match with a partner.",
+      "category": "coop",
+      "reward_type": "fishcoin",
+      "reward_amount": 40
+    },
+    {
+      "id": "coop_kibble_share",
+      "title": "Generous Bowl",
+      "description": "Transfer Kibble to your Co-op partner 5 times in a single match.",
+      "category": "coop",
+      "reward_type": "fishcoin",
+      "reward_amount": 30
+    },
+    {
+      "id": "coop_dual_defense",
+      "title": "Double Clowder",
+      "description": "Win a Co-op match where both P1 and P2 placed at least 3 cats.",
+      "category": "coop",
+      "reward_type": "fishcoin",
+      "reward_amount": 50
     }
   ]
 }

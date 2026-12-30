@@ -1689,6 +1689,21 @@ func _on_start_local_coop() -> void:
 		coop_player_toggle_btn.text = "🐱 P1 (Teal)"
 		coop_player_toggle_btn.add_theme_color_override("font_color", Color(0.2, 0.85, 0.95))
 	_on_results_retry()
+	if sim != null:
+		var km := coop_modal.selected_kibble_mode if coop_modal != null else "split"
+		sim.enable_coop(km, selected_loadout_hero_id, "duchess")
+
+func _on_coop_map_selected(map_id: String, mode: int, modifier_id: String) -> void:
+	coop_mode_active = true
+	coop_current_player = 1
+	if coop_player_toggle_btn != null:
+		coop_player_toggle_btn.visible = true
+		coop_player_toggle_btn.text = "🐱 P1 (Teal)"
+		coop_player_toggle_btn.add_theme_color_override("font_color", Color(0.2, 0.85, 0.95))
+	_on_map_card_chosen(map_id, mode, modifier_id)
+	if sim != null:
+		var km := coop_modal.selected_kibble_mode if coop_modal != null else "split"
+		sim.enable_coop(km, selected_loadout_hero_id, "duchess")
 
 func _on_start_network_coop(is_host: bool) -> void:
 	coop_mode_active = true
@@ -1811,6 +1826,7 @@ func _setup_meta_screens() -> void:
 	map_select_modal.setup(save_mgr, localization)
 	map_select_modal.visible = false
 	map_select_modal.map_mode_selected.connect(_on_map_card_chosen)
+	map_select_modal.coop_map_selected.connect(_on_coop_map_selected)
 	map_select_modal.story_pressed.connect(_open_story_modal)
 	map_select_modal.closed.connect(func(): _toggle_title_menu())
 	$CanvasLayer/HUD.add_child(map_select_modal)
@@ -2701,6 +2717,11 @@ func _input(event: InputEvent) -> void:
 		elif event.keycode == KEY_P:
 			if coop_mode_active:
 				_toggle_coop_player()
+		elif event.keycode == KEY_T:
+			if coop_mode_active and sim != null:
+				var to_p := 2 if coop_current_player == 1 else 1
+				if sim.transfer_kibble(coop_current_player, to_p, 50):
+					_update_ui()
 		elif event.keycode == KEY_ESCAPE:
 			if brew_selecting_source != null or placing_cat_id != "" or selected_tower != null or selected_is_hero:
 				_cancel_placement_or_selection()

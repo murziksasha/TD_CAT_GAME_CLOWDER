@@ -301,5 +301,11 @@
   "gamepad.prompt_wave": "Старт хвилі",
   "gamepad.prompt_upgrade": "Покращити",
   "gamepad.prompt_sell": "Продати",
-  "gamepad.prompt_target": "Ціль"
+  "gamepad.prompt_target": "Ціль",
+  "coop.title": "Локальний кооператив на 2 гравців",
+  "coop.split_kibble": "Роздільний корм (50/50 + переказ)",
+  "coop.shared_purse": "Спільний гаманець",
+  "coop.transfer_kibble": "Передати 50 корму партнеру",
+  "coop.tab_leaderboard": "Таблиця кооперативу",
+  "coop.launch_2p": "Грати удвох (2P)"
 }

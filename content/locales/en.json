@@ -301,5 +301,11 @@
   "gamepad.prompt_wave": "Start Wave",
   "gamepad.prompt_upgrade": "Upgrade",
   "gamepad.prompt_sell": "Sell",
-  "gamepad.prompt_target": "Target"
+  "gamepad.prompt_target": "Target",
+  "coop.title": "Local 2-Player Co-op",
+  "coop.split_kibble": "Split Kibble (50/50 + Transfer)",
+  "coop.shared_purse": "Shared Purse",
+  "coop.transfer_kibble": "Send 50 Kibble to Partner",
+  "coop.tab_leaderboard": "Co-op Leaderboard",
+  "coop.launch_2p": "Launch 2P Co-op"
 }

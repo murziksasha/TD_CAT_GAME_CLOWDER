@@ -301,5 +301,11 @@
   "gamepad.prompt_wave": "Старт волны",
   "gamepad.prompt_upgrade": "Улучшить",
   "gamepad.prompt_sell": "Продать",
-  "gamepad.prompt_target": "Цель"
+  "gamepad.prompt_target": "Цель",
+  "coop.title": "Локальный кооператив на 2 игроков",
+  "coop.split_kibble": "Раздельный корм (50/50 + перевод)",
+  "coop.shared_purse": "Общий кошелёк",
+  "coop.transfer_kibble": "Передать 50 корма партнёру",
+  "coop.tab_leaderboard": "Таблица кооператива",
+  "coop.launch_2p": "Играть вдвоём (2P)"
 }
