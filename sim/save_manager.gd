@@ -186,11 +186,16 @@ func get_default_profile() -> Dictionary:
 			"keybindings": {},
 			"gamepad_bindings": {},
 			"gamepad_layout": "auto",
+			"event_preview_id": "",
 			"language": "en"
 		},
 		"expansion_runs": {
 			"alley_crawl": null,
 			"claimed_alley_crawl_results": []
+		},
+		"seasonal_events": {
+			"last_seen_unix_utc": 0,
+			"seasons": {}
 		},
 		"current_match": null
 	}
@@ -872,3 +877,15 @@ func claim_daily_challenge(date_str: String = "") -> Dictionary:
 		"fishcoin": challenge["reward_fishcoin"],
 		"golden_bones": challenge["reward_golden_bones"]
 	}
+
+func grant_cosmetic(cosmetic_id: String) -> bool:
+	if cosmetic_id.is_empty():
+		return false
+	var eco: Dictionary = data.get("economy", {})
+	var owned: Array = eco.get("owned_shop_ids", [])
+	if not owned.has(cosmetic_id):
+		owned.append(cosmetic_id)
+		eco["owned_shop_ids"] = owned
+		data["economy"] = eco
+		return true
+	return false

@@ -307,5 +307,12 @@
   "coop.shared_purse": "Shared Purse",
   "coop.transfer_kibble": "Send 50 Kibble to Partner",
   "coop.tab_leaderboard": "Co-op Leaderboard",
-  "coop.launch_2p": "Launch 2P Co-op"
+  "coop.launch_2p": "Launch 2P Co-op",
+  "event.new_year.title": "New Year Lantern Festival",
+  "event.new_year.desc": "Snow falls over the lantern-lit alleys. Earn Lantern Tokens by playing matches to unlock festive rewards!",
+  "event.tokens": "Lantern Tokens",
+  "event.preview_setting": "Seasonal Event Preview",
+  "event.challenge_btn": "Play Festival Challenge",
+  "event.cosmetic.santa_cap": "Lantern Festival Cap",
+  "event.cosmetic.lantern_scarf": "Winter Lantern Scarf"
 }

@@ -39,6 +39,7 @@ func _get_badge_tex(role: String) -> Texture2D:
 var hit_flashes: Dictionary = {}
 var colorblind_mode: String = "none"
 var reduce_flashing: bool = false
+var festive_mouse_skin: String = ""
 var tower_springs: Dictionary = {}
 var match_end_state: String = "" # "", "victory", "defeat"
 

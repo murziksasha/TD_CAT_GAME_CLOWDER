@@ -202,6 +202,10 @@ static func draw_cat_overlays(canvas: CanvasItem, pos: Vector2, radius: float, s
 				canvas.draw_circle(head + Vector2(0, -1), 9.5, Color(0.76, 0.20, 0.22))
 				canvas.draw_line(head + Vector2(-10, 4), head + Vector2(10, 4), Color(0.96, 0.96, 0.98), 4.0)
 				canvas.draw_circle(head + Vector2(0, -11), 3.8, Color(0.96, 0.96, 0.98))
+			"hat_festive_santa_cap":
+				canvas.draw_colored_polygon(PackedVector2Array([head + Vector2(-10, 4), head + Vector2(0, -13), head + Vector2(10, 4)]), Color(0.82, 0.16, 0.18))
+				canvas.draw_line(head + Vector2(-11, 4), head + Vector2(11, 4), Color(0.98, 0.96, 0.92), 4.0)
+				canvas.draw_circle(head + Vector2(8, -8), 3.5, Color(1.0, 0.85, 0.32))
 			"hat_lantern_cap":
 				canvas.draw_rect(Rect2(head + Vector2(-10, -5), Vector2(20, 9)), Color(0.84, 0.24, 0.16))
 				canvas.draw_rect(Rect2(head + Vector2(-10, -5), Vector2(20, 9)), Color(1.0, 0.84, 0.28), false, 1.8)
@@ -216,6 +220,12 @@ static func draw_cat_overlays(canvas: CanvasItem, pos: Vector2, radius: float, s
 
 static func get_map_theme_palette(theme_id: String) -> Dictionary:
 	match theme_id:
+		"new_year_lantern":
+			return {
+				"tint": Color(0.76, 0.86, 1.0, 0.18),
+				"ambient": "new_year_lantern",
+				"accent": Color(1.0, 0.84, 0.36)
+			}
 		"theme_winter_rooftops":
 			return {
 				"tint": Color(0.78, 0.88, 1.0, 0.22),

@@ -35,6 +35,7 @@ var master_mute_check: CheckBox
 var music_mute_check: CheckBox
 var sfx_mute_check: CheckBox
 var lang_btn: OptionButton
+var event_preview_btn: OptionButton
 var mouse_sprites: Dictionary = {}
 var _loading_ui: bool = false
 
@@ -350,6 +351,19 @@ func _build_ui() -> void:
 
 	root_vbox.add_child(HSeparator.new())
 
+	# 4b. Seasonal Event Preview Override
+	var ev_hbox := HBoxContainer.new()
+	root_vbox.add_child(ev_hbox)
+	var ev_lbl := Label.new()
+	ev_lbl.text = "Seasonal Event Preview:"
+	ev_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ev_hbox.add_child(ev_lbl)
+	event_preview_btn = OptionButton.new()
+	event_preview_btn.add_item("Auto (Real Calendar)")
+	event_preview_btn.add_item("Preview: New Year Lantern Festival")
+	event_preview_btn.item_selected.connect(_on_setting_changed)
+	ev_hbox.add_child(event_preview_btn)
+
 	# 5. Language
 	var lang_hbox := HBoxContainer.new()
 	root_vbox.add_child(lang_hbox)
@@ -516,6 +530,9 @@ func _load_current_settings() -> void:
 	music_mute_check.button_pressed = bool(s.get("audio_music_muted", false))
 	sfx_mute_check.button_pressed = bool(s.get("audio_sfx_muted", false))
 
+	var ep := str(s.get("event_preview_id", ""))
+	if event_preview_btn != null:
+		event_preview_btn.selected = 1 if ep == "new_year_lantern_festival" else 0
 	var l = str(s.get("language", "en"))
 	lang_btn.selected = 2 if l == "ru" else (1 if l == "uk" else 0)
 	_loading_ui = false
@@ -549,6 +566,8 @@ func _on_setting_changed(_val = null) -> void:
 	s["audio_music_muted"] = music_mute_check.button_pressed
 	s["audio_sfx_muted"] = sfx_mute_check.button_pressed
 
+	if event_preview_btn != null:
+		s["event_preview_id"] = "new_year_lantern_festival" if event_preview_btn.selected == 1 else ""
 	s["language"] = "ru" if lang_btn.selected == 2 else ("uk" if lang_btn.selected == 1 else "en")
 
 	save_mgr.data["settings"] = s
