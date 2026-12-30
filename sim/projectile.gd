@@ -35,6 +35,35 @@ var payload: Dictionary = {}
 var already_hit_unit_ids: Dictionary = {} # Set of unit_ids hit
 var is_active: bool = true
 
+func reset() -> void:
+	id = 0
+	source_cat_id = 0
+	position = Vector2.ZERO
+	start_position = Vector2.ZERO
+	target_unit_id = -1
+	target_position = Vector2.ZERO
+	damage = 1
+	damage_type = SimConstants.DamageType.CLAW
+	pierce_left = 1
+	speed = 400.0
+	radius = 0.0
+	is_explosion = false
+	is_seeking = false
+	turn_rate = 6.0
+	travel_time_left = 0.0
+	total_travel_time = 0.0
+	bonus_porcelain = 0
+	bonus_rats = 0
+	is_crit = false
+	mark_on_hit = 0
+	mark_duration = 0.0
+	freeze_duration = 0.0
+	burn_dps = 0.0
+	burn_duration = 0.0
+	payload.clear()
+	already_hit_unit_ids.clear()
+	is_active = false
+
 func setup_linear(
 	p_id: int,
 	cat_id: int,

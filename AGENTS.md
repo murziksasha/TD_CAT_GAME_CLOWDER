@@ -30,6 +30,8 @@ Spend context on the files the task touches. Do not tour the repo to get oriente
   - `npm test` runs `tools/balance_runner.py`. Exit 0 is the pass. The banner says 14 gates, then the same process runs the Bub headless check.
   - `npm run test:sunny` runs `tools/sunny_scripted_match.py`.
   - `npm run test:expansion` runs the Testing Lab and Alley Crawl headless scripts through Godot.
+  - `npm run test:godot` runs all headless GDScript suites and the Godot parse/boot check.
+  - `npm run test:all` runs every Python, Node, and headless GDScript suite together.
 
 ---
 
@@ -52,7 +54,7 @@ Use these words in code, JSON, docs, and UI.
 | Meta unlock XP | **Mastery** |
 
 - **Launch cats**: Pip, Nibs, Pudding, Biscuit, Sable, Nim, Goldie, Miso.
-- **Also in the playable roster** (`content/cats/index.json`): Marlow (Harbor, water, Bite) and Bub (Myth, Acid, brew).
+- **Also in the playable roster** (`content/cats/index.json`): Marlow (Harbor, water, Bite), Bub (Myth, Acid, brew), and Honey (Alley, Yarn Weaver, slow zones).
 - **Heroes** (`content/heroes/`): Mittens (`mittens`, starter), Duchess (`duchess`), Baron Salt (`baron`), Sister Pebble (`pebble`).
 - **Mouse coats (12)**: Rust, Slate, Moss, Grain, Sugar, Soot, Frost, Ink, Iron, Marble, Prism, Porcelain.
 - **Rats (5)**: Burrow, Bristle, Monarch, Dusk, Rat Matriarch.

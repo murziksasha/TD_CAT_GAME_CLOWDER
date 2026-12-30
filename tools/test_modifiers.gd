@@ -110,9 +110,12 @@ func _init() -> void:
 	assert(str(bare.use_trick("tuna_strike").get("reason", "")) == "bare_paw", "Bare Paw rejects a trick")
 
 	var mgr := SimSaveManager.new()
+	var early_lost := mgr.record_match_completion("modifier_loss_early", 0, 5, false, {}, levels, 0, "full_nets")
+	assert(not bool(mgr.data.get("medals", {}).get("modifier_loss_early", {}).get("full_nets", false)), "An early loss does not award the modifier medal")
+	assert(int(early_lost.get("fishcoin_gained", 0)) == 0, "A pre-milestone loss pays no Fishcoin")
 	var lost := mgr.record_match_completion("modifier_loss", 0, 10, false, {}, levels, 0, "full_nets")
 	assert(not bool(mgr.data.get("medals", {}).get("modifier_loss", {}).get("full_nets", false)), "A loss does not award the modifier medal")
-	assert(int(lost.get("fishcoin_gained", 0)) == 0, "A loss pays no Fishcoin")
+	assert(int(lost.get("consolation_fishcoin", 0)) > 0, "A milestone loss pays defeat consolation Fishcoin")
 	mgr.record_match_completion("modifier_plain", 0, 40, true, {}, levels, 0, "")
 	assert(mgr.data["medals"]["modifier_plain"]["sunny"] == true, "A plain clear still awards the mode medal")
 	assert(mgr.data["medals"]["modifier_plain"]["full_nets"] == false, "A plain clear leaves the modifier pip empty")

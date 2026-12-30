@@ -41,7 +41,9 @@ func _init() -> void:
 	assert(mgr.data["account"]["level"] == 1, "Loaded level matches")
 	print("[PASS] Atomic save and SHA-256 checksum load verified")
 
-	# 3. TEST TAMPER DETECTION
+	# 3. TEST TAMPER DETECTION (when no backup exists -> safe default)
+	if FileAccess.file_exists(SimSaveManager.BACKUP_PATH):
+		DirAccess.remove_absolute(SimSaveManager.BACKUP_PATH)
 	var content = FileAccess.get_file_as_string(SimSaveManager.SAVE_PATH)
 	var tampered = content.replace('"level": 1', '"level": 99')
 	var f = FileAccess.open(SimSaveManager.SAVE_PATH, FileAccess.WRITE)

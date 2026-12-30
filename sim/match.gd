@@ -3,12 +3,17 @@ class_name SimMatch
 extends RefCounted
 
 const SimConstants = preload("res://sim/constants.gd")
+const SimSynergies = preload("res://sim/synergies.gd")
 const SimEconomy = preload("res://sim/economy.gd")
 const SimReplay = preload("res://sim/replay.gd")
+const SimCoop = preload("res://sim/coop.gd")
 const SimTower = preload("res://sim/tower.gd")
 const SimHero = preload("res://sim/hero.gd")
 const SimUnit = preload("res://sim/unit.gd")
 const SimProjectile = preload("res://sim/projectile.gd")
+const SimSpatialGrid = preload("res://sim/spatial_grid.gd")
+const SimEndless = preload("res://sim/endless.gd")
+const SimBossRush = preload("res://sim/boss_rush.gd")
 
 var tick_counter: int = 0
 var mode: int = SimConstants.GameMode.SUNNY
@@ -27,17 +32,29 @@ var lives: int = 200
 var max_lives: int = 200
 var current_round: int = 0
 var max_rounds: int = 40
+var endless_mode: bool = false
+var endless_start_round: int = 0
+var endless_config: Dictionary = {}
 var match_won: bool = false
 var match_lost: bool = false
 
 var economy: SimEconomy
 var replay: SimReplay
+var coop: SimCoop = SimCoop.new()
+var boss_rush: SimBossRush = SimBossRush.new()
 var random: RandomNumberGenerator
 
 var towers: Array[SimTower] = []
 var hero: SimHero = null
 var units: Array[SimUnit] = []
 var projectiles: Array[SimProjectile] = []
+var _projectile_pool: Array[SimProjectile] = []
+var projectile_pool_reuses: int = 0
+const MAX_PROJECTILE_POOL: int = 256
+var spatial_grid: SimSpatialGrid = SimSpatialGrid.new()
+var _tower_by_id: Dictionary = {}
+var _tactical_units: Array[SimUnit] = []
+var _shield_units: Array[SimUnit] = []
 
 # Presentation-only output. The simulator writes events but never consumes them.
 var presentation_log: Array[Dictionary] = []
@@ -67,6 +84,19 @@ var expansion_effects: Dictionary = {}
 var tricks_data: Dictionary = {}
 var trick_cooldowns: Dictionary = {}
 var lantern_reveal_time: float = 0.0
+var round_kibble_breakdown: Dictionary = {"pops": 0, "round_bonus": 0, "no_leak_bonus": 0, "interest": 0, "bounty": 0, "income_cats": 0}
+var last_round_kibble_breakdown: Dictionary = {}
+var round_leaks: int = 0
+var no_leak_streak: int = 0
+var best_no_leak_streak: int = 0
+var sells_count: int = 0
+var tricks_used_count: int = 0
+var max_cats_placed: int = 0
+var total_kibble_spent: int = 0
+var pops_by_type: Dictionary = {}
+var synergy_triggers_count: int = 0
+var boss_phase_callout: String = ""
+var boss_phase_callout_timer: float = 0.0
 var catnip_frenzy_time: float = 0.0
 
 # Loaded data repositories
@@ -123,6 +153,9 @@ func setup(
 		SimConstants.GameMode.SUNNY:
 			lives = 200
 			max_rounds = 40
+		SimConstants.GameMode.SPRINT:
+			lives = 120
+			max_rounds = 18
 		SimConstants.GameMode.ALLEY:
 			lives = 150
 			max_rounds = 60
@@ -438,6 +471,45 @@ func has_line_of_sight(from_pos: Vector2, to_pos: Vector2) -> bool:
 			return false
 	return true
 
+func enable_coop(kibble_mode: String = "split", p1_hero_id: String = "mittens", p2_hero_id: String = "duchess") -> void:
+	coop.setup(economy.kibble, kibble_mode, p1_hero_id, p2_hero_id)
+	replay.coop_enabled = true
+	replay.coop_kibble_mode = coop.kibble_mode
+	replay.p2_hero_id = coop.p2_hero_id
+
+func transfer_kibble(from_player: int, to_player: int, amount: int) -> bool:
+	if coop.enabled:
+		coop.sync_from_economy(economy.kibble)
+	if not coop.transfer_kibble(from_player, to_player, amount):
+		return false
+	economy.kibble = coop.total_kibble()
+	_note_presentation("kibble_transfer", {"from": from_player, "to": to_player, "amount": amount})
+	replay.log_action(tick_counter, "transfer_kibble", {"from": from_player, "to": to_player, "amount": amount})
+	return true
+
+func compute_state_hash() -> String:
+	var t_sig: Array = []
+	for t in towers:
+		t_sig.append("%d:%s:%d:%d,%d,%d:%d,%d" % [
+			t.instance_id, t.cat_id, t.owner_id,
+			int(t.tiers.get("path_a", 0)), int(t.tiers.get("path_b", 0)), int(t.tiers.get("path_c", 0)),
+			int(round(t.position.x)), int(round(t.position.y))
+		])
+	var sum_pops := 0
+	for t in towers:
+		sum_pops += int(t.damage_dealt)
+	var payload := {
+		"tick": tick_counter,
+		"round": current_round,
+		"lives": lives,
+		"kibble": economy.kibble,
+		"pops": sum_pops,
+		"spent": total_kibble_spent,
+		"towers": t_sig,
+		"coop": coop.to_state_dict()
+	}
+	return JSON.stringify(payload).sha256_text()
+
 func place_tower(cat_id: String, pos: Vector2, owner_id: int = 1) -> SimTower:
 	var placement := can_place_tower_at(cat_id, pos)
 	if not placement.get("valid", false):
@@ -445,8 +517,14 @@ func place_tower(cat_id: String, pos: Vector2, owner_id: int = 1) -> SimTower:
 	var cdata: Dictionary = cat_blueprints.get(cat_id, {})
 	var price = int(placement.get("price", cdata.get("cost", 200)))
 	
-	if not economy.spend(price):
-		return null
+	if coop.enabled:
+		coop.sync_from_economy(economy.kibble)
+		if not coop.spend(owner_id, price):
+			return null
+		economy.kibble = coop.total_kibble()
+	else:
+		if not economy.spend(price):
+			return null
 		
 	unit_id_counter += 1
 	var tower = SimTower.new()
@@ -456,10 +534,14 @@ func place_tower(cat_id: String, pos: Vector2, owner_id: int = 1) -> SimTower:
 	tower.ruleset_projectile_speed_mult = float(expansion_effects.get("projectile_speed_percent", 0.0)) / 100.0
 	tower.footprint_radius *= 1.0 + float(expansion_effects.get("footprint_percent", 0.0)) / 100.0
 	tower.owner_id = owner_id
+	if coop.enabled:
+		coop.note_tower_placed(owner_id)
 	towers.append(tower)
 	_update_aura_buffs()
 	_note_presentation("place", {"id": tower.instance_id, "cat": cat_id, "x": pos.x, "y": pos.y, "owner_id": owner_id})
 	
+	max_cats_placed = maxi(max_cats_placed, towers.size())
+	total_kibble_spent += price
 	replay.log_action(tick_counter, "place_tower", {"cat_id": cat_id, "pos": [pos.x, pos.y], "owner_id": owner_id})
 	return tower
 
@@ -504,28 +586,53 @@ func can_upgrade_tower(tower: SimTower, path_key: String) -> Dictionary:
 		return {"allowed": false, "reason": "NO_KIBBLE", "price": price}
 	return {"allowed": true, "reason": "OK", "price": price}
 
-func upgrade_tower(tower: SimTower, path_key: String) -> bool:
+func upgrade_tower(tower: SimTower, path_key: String, actor_id: int = 0) -> bool:
 	var check = can_upgrade_tower(tower, path_key)
 	if not check.get("allowed", false):
 		return false
-	var price = int(check.get("price", 0))
-	if not economy.spend(price):
+	var eff_actor := actor_id if actor_id > 0 else tower.owner_id
+	if coop.enabled and not coop.can_manage_tower(eff_actor, tower.owner_id):
 		return false
+	var price = int(check.get("price", 0))
+	if coop.enabled:
+		coop.sync_from_economy(economy.kibble)
+		if not coop.spend(eff_actor, price):
+			return false
+		economy.kibble = coop.total_kibble()
+	else:
+		if not economy.spend(price):
+			return false
 		
 	tower.apply_upgrade(path_key, price)
 	_update_aura_buffs()
 	_note_presentation("upgrade", {"id": tower.instance_id, "path": path_key, "tier": tower.tiers.get(path_key, 0)})
-	replay.log_action(tick_counter, "upgrade_tower", {"tower_id": tower.instance_id, "path": path_key})
+	total_kibble_spent += int(check.get("price", 0))
+	replay.log_action(tick_counter, "upgrade_tower", {"tower_id": tower.instance_id, "path": path_key, "actor_id": eff_actor})
 	return true
 
-func sell_tower(tower: SimTower) -> int:
+func set_tower_target(tower: SimTower, priority: int) -> void:
+	if tower == null:
+		return
+	tower.target_priority = priority
+	replay.log_action(tick_counter, "set_target", {"tower_id": tower.instance_id, "priority": priority})
+
+func sell_tower(tower: SimTower, actor_id: int = 0) -> int:
 	if not economy.allow_selling:
 		return 0
+	var eff_actor := actor_id if actor_id > 0 else tower.owner_id
+	if coop.enabled and not coop.can_manage_tower(eff_actor, tower.owner_id):
+		return 0
+	if coop.enabled:
+		coop.sync_from_economy(economy.kibble)
 	var refund = economy.refund_sell(tower.total_spent)
+	if coop.enabled:
+		coop.credit_player(tower.owner_id, refund)
+		economy.kibble = coop.total_kibble()
+	sells_count += 1
 	_remove_tower_side_effects(tower)
 	towers.erase(tower)
 	_update_aura_buffs()
-	replay.log_action(tick_counter, "sell_tower", {"tower_id": tower.instance_id})
+	replay.log_action(tick_counter, "sell_tower", {"tower_id": tower.instance_id, "actor_id": eff_actor})
 	return refund
 
 func lift_tower_tide(tower: SimTower) -> int:
@@ -772,19 +879,40 @@ func _update_aura_buffs() -> void:
 		hero.aura_speed_mult = best_spd * 0.5
 		hero.aura_damage_bonus = int(floor(best_dmg * 0.5))
 
+func enter_endless_mode(p_cfg: Dictionary = {}) -> bool:
+	if match_lost or not match_won:
+		return false
+	endless_mode = true
+	match_won = false
+	endless_start_round = max_rounds
+	endless_config = p_cfg if not p_cfg.is_empty() else SimEndless.load_config()
+	return true
+
+func endless_rounds_cleared() -> int:
+	if not endless_mode:
+		return 0
+	var cleared := current_round - (1 if round_in_progress else 0)
+	return maxi(0, cleared - endless_start_round)
+
 func start_next_round() -> bool:
-	if round_in_progress or current_round >= max_rounds:
+	if round_in_progress or (not endless_mode and current_round >= max_rounds):
 		return false
 		
 	current_round += 1
 	round_in_progress = true
 	pending_spawns.clear()
+	round_kibble_breakdown = {"pops": 0, "round_bonus": 0, "no_leak_bonus": 0, "interest": 0, "bounty": 0, "income_cats": 0}
+	round_leaks = 0
 	for tower in towers:
 		tower.midas_kibble_this_round = 0
 		tower.midas_fraction = 0.0
 	
 	var rkey = str(current_round)
-	var rgroups: Array = round_data.get("rounds", {}).get(rkey, [])
+	var rgroups: Array = []
+	if endless_mode and current_round > endless_start_round:
+		rgroups = SimEndless.generate_wave(current_round, endless_start_round, int(random.seed), endless_config)
+	else:
+		rgroups = round_data.get("rounds", {}).get(rkey, [])
 	var map_modifier := _round_map_modifier(current_round)
 	
 	var cur_delay = 0.0
@@ -826,6 +954,13 @@ func start_next_round() -> bool:
 			cur_delay += spacing
 			spawn_seq_idx += 1
 			
+	# Deterministic Rare Golden Courier Mouse on every 9th round
+	if current_round >= 9 and current_round % 9 == 0:
+		var courier_path: int = int(active_paths[0]) if not active_paths.is_empty() else 0
+		pending_spawns.append({
+			"delay": maxf(1.5, cur_delay * 0.45),
+			"config": {"coat": "rust", "special_role": "golden_courier", "path_index": courier_path}
+		})
 	replay.log_action(tick_counter, "start_round", {"round": current_round})
 	return true
 
@@ -862,6 +997,26 @@ func spawn_unit(config: Dictionary, path_s: float = 0.0) -> SimUnit:
 		u.layer_hp = u.body_hp
 		u.max_layer_hp = u.body_hp
 		
+	var hp_mult := float(config.get("hp_mult", 1.0))
+	if hp_mult > 1.001:
+		if u.is_rat:
+			u.body_hp = maxi(1, int(round(float(u.body_hp) * hp_mult)))
+			u.max_body_hp = u.body_hp
+			u.layer_hp = u.body_hp
+			u.max_layer_hp = u.body_hp
+		else:
+			u.layer_hp = maxi(1, int(round(float(u.layer_hp) * hp_mult)))
+			u.max_layer_hp = u.layer_hp
+	var spd_mult := float(config.get("speed_mult", 1.0))
+	if spd_mult > 1.001:
+		u.base_speed *= spd_mult
+	var srole := str(config.get("special_role", ""))
+	if not srole.is_empty():
+		u.special_role = srole
+		if srole == "golden_courier":
+			u.base_speed *= 1.35
+			u.layer_hp = maxi(4, int(current_round / 3))
+			u.max_layer_hp = u.layer_hp
 	u.path_index = int(config.get("path_index", 0))
 	if u.path_index >= 0 and u.path_index < paths.size():
 		u.path_id = paths[u.path_index].id
@@ -869,11 +1024,21 @@ func spawn_unit(config: Dictionary, path_s: float = 0.0) -> SimUnit:
 		u.path_id = config.get("path_id", "main_loop")
 	u.s = path_s
 	units.append(u)
+	spatial_grid.insert_unit(u, get_point_on_path(u.s, u.path_index))
+	if u.special_role == "healer" or u.special_role == "banner":
+		_tactical_units.append(u)
+	elif u.special_role == "shield":
+		_shield_units.append(u)
 	if u.is_rat:
 		_note_presentation("rat_enter", {"id": u.id, "rat": u.unit_type, "s": u.s, "path_index": u.path_index})
 	return u
 
 func tick() -> void:
+	_tick_internal()
+	if coop.enabled:
+		coop.sync_from_economy(economy.kibble)
+
+func _tick_internal() -> void:
 	if match_won or match_lost:
 		return
 		
@@ -894,6 +1059,11 @@ func tick() -> void:
 		catnip_frenzy_time = maxf(0.0, catnip_frenzy_time - dt)
 		if catnip_frenzy_time <= 0.0:
 			_update_aura_buffs()
+	if boss_phase_callout_timer > 0.0:
+		boss_phase_callout_timer = maxf(0.0, boss_phase_callout_timer - dt)
+		if boss_phase_callout_timer <= 0.0:
+			boss_phase_callout = ""
+	# Tactical enemies ticked after spatial grid rebuild
 			
 	# Tick Miso B5 global shadow reveal
 	for t in towers:
@@ -921,6 +1091,10 @@ func tick() -> void:
 	# Tick ground hazard zones
 	_tick_ground_zones(dt)
 		
+	# Rebuild spatial grid & cached unit positions once per tick
+	_rebuild_spatial_grid()
+	_tick_tactical_enemies(dt)
+
 	# Tick hero
 	if hero != null:
 		hero.tick(dt)
@@ -938,17 +1112,24 @@ func tick() -> void:
 	for u in units:
 		if not u.is_alive:
 			continue
-		var tick_result := u.tick_status(dt)
-		for packet in tick_result.get("damage_packets", []):
-			if not u.is_alive:
-				break
-			var source_tower := _get_tower_by_id(int(packet.get("source_tower_id", -1)))
-			var packet_type := int(packet.get("damage_type", SimConstants.DamageType.TRUE))
-			var hit_res := u.hit(int(packet.get("amount", 0)), packet_type)
-			_process_hit_result(source_tower, u, hit_res, packet_type)
+		if u.revealed_timer > 0.0 or u.status.has_active_status():
+			var tick_result := u.tick_status(dt)
+			var packets: Array = tick_result.get("damage_packets", [])
+			for packet in packets:
+				if not u.is_alive:
+					break
+				var source_tower := _get_tower_by_id(int(packet.get("source_tower_id", -1)))
+				var packet_type := int(packet.get("damage_type", SimConstants.DamageType.TRUE))
+				var hit_res := u.hit(int(packet.get("amount", 0)), packet_type)
+				_process_hit_result(source_tower, u, hit_res, packet_type)
 		if not u.is_alive:
 			continue
-		u.tick_movement(dt)
+		if u.phase_transition_timer > 0.0:
+			u.phase_transition_timer = maxf(0.0, u.phase_transition_timer - dt)
+			u.tick_movement(dt * 0.55)
+		else:
+			var speed_mult := (1.0 + float(u.boss_phase) * 0.12) * (1.0 + u.banner_speed_bonus)
+			u.tick_movement(dt * speed_mult)
 		var p_len = get_path_length(u.path_index)
 		if u.s >= p_len:
 			# Unit leaks!
@@ -969,7 +1150,11 @@ func tick() -> void:
 				hero._recalculate_stats()
 				_note_presentation("status", {"id": -1, "status": "last_thread", "x": hero.position.x, "y": hero.position.y})
 			
+			if u.special_role == "golden_courier":
+				u.is_alive = false
+				continue
 			lives -= leak_rbe
+			round_leaks += leak_rbe
 			leak_history.append({
 				"round": current_round,
 				"unit_type": u.unit_type,
@@ -996,7 +1181,19 @@ func tick() -> void:
 		_on_round_completed()
 
 func _on_round_completed() -> void:
-	economy.add_end_of_round_bonus(current_round)
+	var r_bonus := economy.add_end_of_round_bonus(current_round)
+	round_kibble_breakdown["round_bonus"] = int(round_kibble_breakdown.get("round_bonus", 0)) + r_bonus
+	if round_leaks == 0:
+		no_leak_streak += 1
+		best_no_leak_streak = maxi(best_no_leak_streak, no_leak_streak)
+		var nl_bonus := economy.add_no_leak_bonus(current_round)
+		if nl_bonus > 0:
+			round_kibble_breakdown["no_leak_bonus"] = int(round_kibble_breakdown.get("no_leak_bonus", 0)) + nl_bonus
+	else:
+		no_leak_streak = 0
+	var int_bonus := economy.add_saved_kibble_interest()
+	if int_bonus > 0:
+		round_kibble_breakdown["interest"] = int(round_kibble_breakdown.get("interest", 0)) + int_bonus
 	var extra_round_kibble := int(expansion_effects.get("end_round_kibble_flat", 0))
 	if extra_round_kibble != 0:
 		economy.kibble = maxi(0, economy.kibble + extra_round_kibble)
@@ -1006,6 +1203,7 @@ func _on_round_completed() -> void:
 	if hero != null and hero.id == "pebble":
 		var pebble_bonus = hero.end_round_kibble_base + hero.end_round_kibble_per_lvl * hero.level
 		economy.kibble += pebble_bonus
+		round_kibble_breakdown["income_cats"] = int(round_kibble_breakdown.get("income_cats", 0)) + pebble_bonus
 		_note_presentation("kibble", {"amount": pebble_bonus, "x": hero.position.x, "y": hero.position.y})
 	
 	# Goldie income production
@@ -1036,7 +1234,9 @@ func _on_round_completed() -> void:
 					
 			economy.kibble += income
 			t.total_kibble_produced += income
+			round_kibble_breakdown["income_cats"] = int(round_kibble_breakdown.get("income_cats", 0)) + income
 			t.add_feat_xp(float(income) * 0.15)
+	last_round_kibble_breakdown = round_kibble_breakdown.duplicate(true)
 	
 	if skim_rounds_left > 0:
 		skim_rounds_left -= 1
@@ -1050,7 +1250,7 @@ func _on_round_completed() -> void:
 	for tk in trick_cooldowns.keys():
 		trick_cooldowns[tk] = maxi(0, int(trick_cooldowns[tk]) - 1)
 		
-	if current_round >= max_rounds:
+	if not endless_mode and current_round >= max_rounds:
 		match_won = true
 
 func _tick_ground_zones(dt: float) -> void:
@@ -1111,7 +1311,7 @@ func _tick_hero_combat(dt: float) -> void:
 				_process_hit_result(null, target, hit_res, hero.damage_type)
 			elif hero.id == "baron":
 				proj_id_counter += 1
-				var p = SimProjectile.new()
+				var p = _acquire_projectile()
 				p.setup_lob(
 					proj_id_counter,
 					-1,
@@ -1140,7 +1340,7 @@ func _tick_hero_combat(dt: float) -> void:
 				if hero.spool_barrage_timer > 0.0:
 					for _i in range(5):
 						proj_id_counter += 1
-						var p = SimProjectile.new()
+						var p = _acquire_projectile()
 						p.setup_linear(
 							proj_id_counter,
 							-1,
@@ -1164,6 +1364,38 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 	var target_pos = get_point_on_path(target.s, target.path_index)
 	_note_presentation("fire", {"id": tower.instance_id, "cat": tower.cat_id, "x": tower.position.x, "y": tower.position.y, "target_x": target_pos.x, "target_y": target_pos.y, "target_s": target.s, "damage_type": tower.damage_type})
 	
+	if tower.cat_id == "honey":
+		var slow_factor := 0.35 + float(tower.tiers.get("path_a", 0)) * 0.05
+		var slow_dur := 2.5 + float(tower.tiers.get("path_a", 0)) * 0.5
+		var zone_rad := 48.0 + float(tower.tiers.get("path_a", 0)) * 10.0
+		var zone_dur := 3.5 + float(tower.tiers.get("path_a", 0)) * 0.6
+		var mark_b := int(tower.tiers.get("path_b", 0))
+		var h_dmg := tower.get_effective_damage()
+		var hit_cnt := 0
+		for u in units:
+			if not u.is_alive:
+				continue
+			if get_point_on_path(u.s, u.path_index).distance_to(target_pos) <= zone_rad:
+				u.status.apply_slow(slow_factor, slow_dur)
+				if mark_b > 0:
+					u.status.apply_mark(mark_b, 3.0)
+				var eff_h := apply_shield_reduction(u, h_dmg)
+				var hres := u.hit(eff_h, tower.damage_type)
+				_process_hit_result(tower, u, hres)
+				hit_cnt += 1
+				if hit_cnt >= tower.get_effective_pierce():
+					break
+		ground_zones.append({
+			"kind": "honey",
+			"type": "honey",
+			"position": target_pos,
+			"radius": zone_rad,
+			"slow_factor": slow_factor,
+			"dps": float(tower.tiers.get("path_c", 0)) * 1.5,
+			"time_left": zone_dur,
+			"source_id": tower.instance_id
+		})
+		return
 	if tower.cat_id == "pudding":
 		# Frostpaw area pulse
 		_note_presentation("frost_pulse", {"id": tower.instance_id, "x": tower.position.x, "y": tower.position.y, "radius": tower.range_radius})
@@ -1209,7 +1441,7 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 	elif tower.cat_id == "biscuit":
 		# Lobbed explosion
 		proj_id_counter += 1
-		var p = SimProjectile.new()
+		var p = _acquire_projectile()
 		p.setup_lob(
 			proj_id_counter,
 			tower.instance_id,
@@ -1231,7 +1463,7 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 	else:
 		# Standard projectile
 		proj_id_counter += 1
-		var p = SimProjectile.new()
+		var p = _acquire_projectile()
 		p.setup_linear(
 			proj_id_counter,
 			tower.instance_id,
@@ -1260,7 +1492,7 @@ func _fire_bub_attack(tower: SimTower, target_pos: Vector2) -> void:
 		"puddle_duration": _cat_tier_value(tower, "puddle_duration")
 	}
 	proj_id_counter += 1
-	var projectile := SimProjectile.new()
+	var projectile := _acquire_projectile()
 	projectile.setup_lob(
 		proj_id_counter,
 		tower.instance_id,
@@ -1294,7 +1526,7 @@ func _fire_marlow_attack(tower: SimTower, target: SimUnit, target_pos: Vector2) 
 		return
 	for _shot in range(shots):
 		proj_id_counter += 1
-		var projectile := SimProjectile.new()
+		var projectile := _acquire_projectile()
 		projectile.setup_linear(proj_id_counter, tower.instance_id, tower.position, target_pos, tower.damage, tower.damage_type, tower.pierce, tower.get_effective_projectile_speed(), _marlow_tier_value(tower, "dive") > 0.0)
 		projectiles.append(projectile)
 
@@ -1332,13 +1564,16 @@ func _tick_projectiles(dt: float) -> void:
 			_note_presentation("acid_splash" if is_acid_flask else "explosion", {"x": p.target_position.x, "y": p.target_position.y, "radius": p.radius, "cat": "bub" if is_acid_flask else "biscuit"})
 			var hits = 0
 			var src_tower = _get_tower_by_id(p.source_cat_id)
-			for u in units:
+			var rad_sq := p.radius * p.radius
+			var exp_candidates := spatial_grid.query_radius(p.target_position, p.radius)
+			for u in exp_candidates:
 				if not u.is_alive or p.already_hit_unit_ids.has(u.id):
 					continue
-				var upos = get_point_on_path(u.s, u.path_index)
-				if upos.distance_to(p.target_position) <= p.radius:
+				var upos := _get_unit_pos_cached(u)
+				if upos.distance_squared_to(p.target_position) <= rad_sq:
 					p.already_hit_unit_ids[u.id] = true
-					var hit_res = u.hit(p.damage, p.damage_type)
+					var eff_dmg := apply_shield_reduction(u, p.damage)
+					var hit_res = u.hit(eff_dmg, p.damage_type)
 					if is_acid_flask and u.is_alive:
 						u.status.apply_corrosion(float(p.payload.get("corrosion_dps", 0.0)), float(p.payload.get("corrosion_duration", 0.0)), p.source_cat_id)
 					_process_hit_result(src_tower, u, hit_res)
@@ -1367,12 +1602,13 @@ func _tick_projectiles(dt: float) -> void:
 						break
 			if not p.is_active:
 				continue
-			# Collision check with units
-			for u in units:
+			# Collision check with units via spatial grid
+			var hit_candidates := spatial_grid.query_radius(p.position, 22.0)
+			for u in hit_candidates:
 				if not u.is_alive or p.already_hit_unit_ids.has(u.id):
 					continue
-				var upos = get_point_on_path(u.s, u.path_index)
-				if upos.distance_to(p.position) <= 20.0:
+				var upos := _get_unit_pos_cached(u)
+				if upos.distance_squared_to(p.position) <= 400.0:
 					p.already_hit_unit_ids[u.id] = true
 					var hit_res = u.hit(p.damage, p.damage_type)
 					var src_tower = _get_tower_by_id(p.source_cat_id)
@@ -1383,6 +1619,8 @@ func _tick_projectiles(dt: float) -> void:
 						break
 		if p.is_active:
 			active_projs.append(p)
+		else:
+			_release_projectile(p)
 	projectiles = active_projs
 
 func _process_hit_result(src_tower: SimTower, unit: SimUnit, hit_res: Dictionary, event_damage_type: int = -1) -> void:
@@ -1397,6 +1635,18 @@ func _process_hit_result(src_tower: SimTower, unit: SimUnit, hit_res: Dictionary
 		total_hp_removed += int(hit_res.hp_removed)
 		var bonus_mult = 1.20 if skim_bonus_active else 1.00
 		var kibble_earned := int(round(float(economy.add_pop_damage(hit_res.hp_removed, current_round, hit_res.shell_bounty)) * bonus_mult))
+		round_kibble_breakdown["pops"] = int(round_kibble_breakdown.get("pops", 0)) + kibble_earned
+		if not unit.is_alive:
+			if unit.is_rat:
+				var bounty := economy.add_boss_bounty(unit.unit_type)
+				if bounty > 0:
+					round_kibble_breakdown["bounty"] = int(round_kibble_breakdown.get("bounty", 0)) + bounty
+					_note_presentation("kibble", {"amount": bounty, "s": unit.s, "source": "bounty"})
+			elif unit.special_role == "golden_courier":
+				var burst := 80 + 4 * current_round
+				economy.kibble += burst
+				round_kibble_breakdown["bounty"] = int(round_kibble_breakdown.get("bounty", 0)) + burst
+				_note_presentation("kibble", {"amount": burst, "s": unit.s, "source": "courier"})
 		_note_presentation("kibble", {"amount": kibble_earned, "s": unit.s})
 		if src_tower != null:
 			_award_bub_midas(src_tower, int(hit_res.hp_removed), unit.s)
@@ -1409,6 +1659,50 @@ func _process_hit_result(src_tower: SimTower, unit: SimUnit, hit_res: Dictionary
 				if buff_t != null and buff_t.cat_id == "miso":
 					buff_t.add_feat_xp(float(hit_res.damage_dealt) * 0.25)
 					buff_t.total_buff_damage_assisted += hit_res.damage_dealt
+			# Phase 3: Elemental & Role Synergies
+			var syn_dmg_type := src_tower.damage_type if src_tower != null else event_damage_type
+			var syn := SimSynergies.evaluate_hit_synergy(syn_dmg_type, unit, int(hit_res.damage_dealt))
+			if not syn.is_empty():
+				synergy_triggers_count += 1
+				_note_presentation("synergy", {"id": unit.id, "synergy": syn["id"], "name": syn["name"], "s": unit.s})
+				var syn_bonus := int(syn.get("bonus_damage", 0))
+				if syn_bonus > 0 and unit.is_alive:
+					var sres := unit.hit(syn_bonus, SimConstants.DamageType.TRUE)
+					if sres.damage_dealt > 0:
+						total_hp_removed += int(sres.hp_removed)
+						src_tower.damage_dealt += int(sres.damage_dealt)
+				var aoe_r := float(syn.get("aoe_radius", 0.0))
+				if aoe_r > 0.0:
+					var u_pos := get_point_on_path(unit.s, unit.path_index)
+					var aoe_dmg := int(syn.get("aoe_damage", 1))
+					for other in units:
+						if other != unit and other.is_alive:
+							if get_point_on_path(other.s, other.path_index).distance_to(u_pos) <= aoe_r:
+								var ores := other.hit(aoe_dmg, SimConstants.DamageType.TRUE)
+								if ores.damage_dealt > 0:
+									total_hp_removed += int(ores.hp_removed)
+									src_tower.damage_dealt += int(ores.damage_dealt)
+				var ch_cnt := int(syn.get("chain_count", 0))
+				if ch_cnt > 0:
+					var u_pos2 := get_point_on_path(unit.s, unit.path_index)
+					var ch_r := float(syn.get("chain_radius", 85.0))
+					var ch_dmg := int(syn.get("chain_damage", 1))
+					var chained := 0
+					for other in units:
+						if chained >= ch_cnt:
+							break
+						if other != unit and other.is_alive:
+							if get_point_on_path(other.s, other.path_index).distance_to(u_pos2) <= ch_r:
+								var cres := other.hit(ch_dmg, SimConstants.DamageType.TRUE)
+								if cres.damage_dealt > 0:
+									total_hp_removed += int(cres.hp_removed)
+									src_tower.damage_dealt += int(cres.damage_dealt)
+								chained += 1
+				var ref_chill := float(syn.get("refresh_chill", 0.0))
+				if ref_chill > 0.0 and unit.is_alive:
+					unit.status.apply_slow(0.30, ref_chill)
+			if unit.is_rat and unit.is_alive:
+				_check_boss_phase_transition(unit)
 			if unit.status.freeze_time > 0.0:
 				for t in towers:
 					if t.cat_id == "pudding" and t.position.distance_to(get_point_on_path(unit.s, unit.path_index)) <= t.get_effective_range():
@@ -1436,6 +1730,7 @@ func _award_bub_midas(tower: SimTower, hp_removed: int, path_s: float) -> void:
 	tower.total_kibble_produced += earned
 	economy.kibble += earned
 	tower.add_feat_xp(float(earned) * 0.15)
+	round_kibble_breakdown["income_cats"] = int(round_kibble_breakdown.get("income_cats", 0)) + earned
 	_note_presentation("kibble", {"amount": earned, "s": path_s, "source": "midas", "tower_id": tower.instance_id})
 
 func _spawn_hit_children(path_s: float, children_configs: Array, path_idx: int = 0, p_id: String = "") -> void:
@@ -1448,9 +1743,51 @@ func _spawn_hit_children(path_s: float, children_configs: Array, path_idx: int =
 		var child := spawn_unit(child_cfg, path_s)
 		_note_presentation("child", {"id": child.id, "coat": child.unit_type, "s": path_s, "path_index": path_idx})
 
+func _acquire_projectile() -> SimProjectile:
+	if not _projectile_pool.is_empty():
+		var p: SimProjectile = _projectile_pool.pop_back()
+		p.reset()
+		projectile_pool_reuses += 1
+		return p
+	return SimProjectile.new()
+
+func _release_projectile(p: SimProjectile) -> void:
+	if p == null:
+		return
+	p.reset()
+	if _projectile_pool.size() < MAX_PROJECTILE_POOL:
+		_projectile_pool.append(p)
+
+func _rebuild_spatial_grid() -> void:
+	spatial_grid.clear()
+	_tactical_units.clear()
+	_shield_units.clear()
+	for u in units:
+		if u.is_alive:
+			u.banner_speed_bonus = 0.0
+			spatial_grid.insert_unit(u, get_point_on_path(u.s, u.path_index))
+			if not u.special_role.is_empty():
+				if u.special_role == "healer" or u.special_role == "banner":
+					_tactical_units.append(u)
+				elif u.special_role == "shield":
+					_shield_units.append(u)
+	_tower_by_id.clear()
+	for t in towers:
+		_tower_by_id[t.instance_id] = t
+
+func _get_unit_pos_cached(u: SimUnit) -> Vector2:
+	if spatial_grid.has_pos(u.id):
+		return spatial_grid.get_pos(u.id)
+	var pos := get_point_on_path(u.s, u.path_index)
+	spatial_grid.insert_unit(u, pos)
+	return pos
+
 func _get_tower_by_id(tid: int) -> SimTower:
+	if _tower_by_id.has(tid):
+		return _tower_by_id[tid]
 	for t in towers:
 		if t.instance_id == tid:
+			_tower_by_id[tid] = t
 			return t
 	return null
 
@@ -1464,15 +1801,18 @@ func _find_target(
 ) -> SimUnit:
 	var best_unit: SimUnit = null
 	var best_score: float = -999999.0
+	var effective_night_eye := has_night_eye or (lantern_reveal_time > 0.0)
+	var range_sq := range_r * range_r
+	var candidates: Array = units if full_track else spatial_grid.query_radius(origin, range_r)
 	
-	for u in units:
+	for u in candidates:
 		if not u.is_alive:
 			continue
-		var effective_night_eye = has_night_eye or (lantern_reveal_time > 0.0)
 		if not u.can_be_targeted(effective_night_eye):
 			continue
-		var upos = get_point_on_path(u.s, u.path_index)
-		if not full_track and upos.distance_to(origin) > range_r:
+		var upos := _get_unit_pos_cached(u)
+		var dist_sq := upos.distance_squared_to(origin)
+		if not full_track and dist_sq > range_sq:
 			continue
 		if not ignores_sight and not sight_blockers.is_empty():
 			if not has_line_of_sight(origin, upos):
@@ -1487,7 +1827,7 @@ func _find_target(
 			SimConstants.TargetPriority.STRONG:
 				score = float(u.calculate_current_rbe()) * 10000.0 + u.s
 			SimConstants.TargetPriority.CLOSE:
-				score = -upos.distance_to(origin)
+				score = -dist_sq
 			SimConstants.TargetPriority.RATS_FIRST:
 				score = (100000.0 if u.is_rat else 0.0) + u.s
 			_:
@@ -1725,7 +2065,7 @@ func trigger_hero_ability(slot: int) -> bool:
 				var angle = (float(i) / 10.0) * TAU
 				var dir = Vector2(cos(angle), sin(angle))
 				proj_id_counter += 1
-				var p = SimProjectile.new()
+				var p = _acquire_projectile()
 				p.setup_linear(
 					proj_id_counter,
 					-1,
@@ -1785,7 +2125,7 @@ func trigger_hero_ability(slot: int) -> bool:
 				var bomb_s = maxf(0.0, base_s + offset)
 				var bomb_pos = get_point_on_path(bomb_s)
 				proj_id_counter += 1
-				var p = SimProjectile.new()
+				var p = _acquire_projectile()
 				p.setup_lob(
 					proj_id_counter,
 					-1,
@@ -1796,6 +2136,36 @@ func trigger_hero_ability(slot: int) -> bool:
 					60.0,
 					0.5
 				)
+				projectiles.append(p)
+	elif hero.id == "clover":
+		if slot == 1:
+			# Briar Tonic: botanical Acid zone on nearest track point
+			var nearest_s = _find_nearest_track_s(hero.position)
+			var zone_pos = get_point_on_path(nearest_s)
+			ground_zones.append({
+				"type": "acid",
+				"position": zone_pos,
+				"radius": 65.0,
+				"dps": 6.0,
+				"duration": 6.0,
+				"damage_type": SimConstants.DamageType.ACID,
+				"slow": 0.25
+			})
+		elif slot == 2:
+			# Clover Volley: 5 piercing Acid alchemical vials at strongest enemies
+			var alive_targets: Array = []
+			for u in units:
+				if u.is_alive:
+					alive_targets.append(u)
+			alive_targets.sort_custom(func(a, b): return a.max_hp > b.max_hp)
+			for i in range(5):
+				var tgt_pos: Vector2 = hero.position + Vector2(cos(float(i) * TAU / 5.0), sin(float(i) * TAU / 5.0)) * 240.0
+				if i < alive_targets.size():
+					var u_tgt = alive_targets[i]
+					tgt_pos = get_point_on_path(u_tgt.s, u_tgt.path_index)
+				proj_id_counter += 1
+				var p = _acquire_projectile()
+				p.setup_linear(proj_id_counter, -1, hero.position, tgt_pos, 12, SimConstants.DamageType.ACID, 6, 480.0, false)
 				projectiles.append(p)
 	elif hero.id == "pebble":
 		if slot == 1:
@@ -1874,3 +2244,89 @@ func use_trick(trick_id: String, target_pos: Vector2 = Vector2.ZERO) -> Dictiona
 
 
 
+
+func _check_boss_phase_transition(unit: SimUnit) -> void:
+	if unit == null or not unit.is_rat or not unit.is_alive or unit.max_body_hp <= 0:
+		return
+	if not (unit.unit_type in ["burrow", "monarch", "matriarch"]):
+		return
+	var hp_ratio := float(unit.body_hp) / float(unit.max_body_hp)
+	var target_phase := unit.boss_phase
+	if unit.boss_phase < 1 and hp_ratio <= 0.66:
+		target_phase = 1
+	elif unit.boss_phase < 2 and hp_ratio <= 0.33:
+		target_phase = 2
+	if target_phase == unit.boss_phase:
+		return
+	unit.boss_phase = target_phase
+	unit.phase_transition_timer = 1.2
+	boss_phase_callout = "%s — Phase %d!" % [unit.unit_type.capitalize(), target_phase + 1]
+	boss_phase_callout_timer = 2.8
+	_note_presentation("boss_phase", {"id": unit.id, "rat": unit.unit_type, "phase": target_phase + 1, "s": unit.s})
+	var add_s := maxf(0.0, unit.s - 28.0)
+	match unit.unit_type:
+		"burrow":
+			spawn_unit({"coat": "iron", "path_index": unit.path_index}, add_s)
+			spawn_unit({"coat": "moss", "path_index": unit.path_index}, maxf(0.0, add_s - 14.0))
+		"monarch":
+			spawn_unit({"coat": "soot", "path_index": unit.path_index}, add_s)
+			spawn_unit({"coat": "ink", "path_index": unit.path_index}, maxf(0.0, add_s - 14.0))
+			spawn_unit({"coat": "porcelain", "path_index": unit.path_index}, maxf(0.0, add_s - 28.0))
+		"matriarch":
+			spawn_unit({"coat": "porcelain", "path_index": unit.path_index}, add_s)
+			spawn_unit({"coat": "prism", "path_index": unit.path_index}, maxf(0.0, add_s - 14.0))
+
+func get_board_cat_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for t in towers:
+		if not ids.has(t.cat_id):
+			ids.append(t.cat_id)
+	return ids
+
+func _tick_tactical_enemies(dt: float) -> void:
+	if _tactical_units.is_empty():
+		return
+	for u in _tactical_units:
+		if not u.is_alive:
+			continue
+		if u.special_role == "healer":
+			u.heal_cooldown -= dt
+			if u.heal_cooldown <= 0.0:
+				u.heal_cooldown = 2.5
+				var h_pos := _get_unit_pos_cached(u)
+				var healed_any := false
+				for ally in spatial_grid.query_radius(h_pos, 75.0):
+					if not ally.is_alive or ally == u:
+						continue
+					if _get_unit_pos_cached(ally).distance_squared_to(h_pos) <= 5625.0:
+						if ally.is_rat:
+							if ally.body_hp < ally.max_body_hp:
+								ally.body_hp = mini(ally.max_body_hp, ally.body_hp + 15)
+								ally.layer_hp = ally.body_hp
+								healed_any = true
+						else:
+							if ally.layer_hp < ally.max_layer_hp:
+								ally.layer_hp = mini(ally.max_layer_hp, ally.layer_hp + 4)
+								healed_any = true
+				if healed_any:
+					_note_presentation("heal_ring", {"id": u.id, "s": u.s, "radius": 75.0})
+		elif u.special_role == "banner":
+			var b_pos := _get_unit_pos_cached(u)
+			for ally in spatial_grid.query_radius(b_pos, 80.0):
+				if not ally.is_alive or ally.is_rat:
+					continue
+				if _get_unit_pos_cached(ally).distance_squared_to(b_pos) <= 6400.0:
+					ally.banner_speed_bonus = maxf(ally.banner_speed_bonus, 0.20)
+
+func apply_shield_reduction(target: SimUnit, raw_damage: int) -> int:
+	if target == null or raw_damage <= 0 or target.is_rat or target.special_role == "shield":
+		return raw_damage
+	var shield_src: Array = _shield_units if not _shield_units.is_empty() else units
+	if _shield_units.is_empty() and tick_counter > 0:
+		return raw_damage
+	for other in shield_src:
+		if not other.is_alive or other.special_role != "shield":
+			continue
+		if other.path_index == target.path_index and other.s > target.s and (other.s - target.s) <= 55.0:
+			return maxi(1, int(round(float(raw_damage) * 0.60)))
+	return raw_damage

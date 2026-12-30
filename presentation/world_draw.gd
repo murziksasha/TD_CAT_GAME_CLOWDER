@@ -2,6 +2,12 @@ class_name WorldDraw
 extends RefCounted
 
 const SimMatch = preload("res://sim/match.gd")
+const CosmeticOverlay = preload("res://presentation/cosmetic_overlay.gd")
+
+var active_map_theme: String = ""
+var anim_time: float = 0.0
+var vfx_reduced: bool = false
+var high_contrast_path: bool = false
 
 func draw_world(canvas: CanvasItem, grass: Texture2D, cobble: Texture2D, props: Dictionary, sim: SimMatch = null, leak_flash: float = 0.0) -> void:
 	var map_key := sim.map_id if sim != null else "sunny_gutter"
@@ -58,6 +64,8 @@ func draw_world(canvas: CanvasItem, grass: Texture2D, cobble: Texture2D, props: 
 	for packed_pts in path_list:
 		if packed_pts.size() >= 2:
 			_draw_entrance_exit(canvas, packed_pts[0], packed_pts[packed_pts.size() - 1], props, leak_flash)
+	_draw_map_theme_overlay(canvas)
+	_draw_ambient_world_polish(canvas, sim)
 
 func path_points() -> PackedVector2Array:
 	return PackedVector2Array([Vector2(40, 100), Vector2(640, 100), Vector2(640, 400), Vector2(340, 400)])
@@ -236,6 +244,10 @@ func _draw_removable_obstacles(canvas: CanvasItem, props: Dictionary, sim: SimMa
 func _draw_polyline_path(canvas: CanvasItem, points: PackedVector2Array, cobble: Texture2D) -> void:
 	if points.size() < 2:
 		return
+	# High-contrast accessibility path outline when enabled
+	if high_contrast_path:
+		canvas.draw_polyline(points, Color(0.04, 0.04, 0.06, 0.96), 60.0, true)
+		canvas.draw_polyline(points, Color(1.0, 0.92, 0.20, 0.95), 50.0, true)
 	# Soft feathered grass-to-cobble transition ribbon
 	canvas.draw_polyline(points, Color(0.24, 0.22, 0.14, 0.24), 66.0, true)
 	canvas.draw_polyline(points, Color(0.36, 0.27, 0.17, 0.72), 54.0, true)
@@ -297,3 +309,69 @@ func _draw_prop(canvas: CanvasItem, tex: Texture2D, pos: Vector2, height: float)
 	var scale := height / float(tex.get_height())
 	var width := float(tex.get_width()) * scale
 	canvas.draw_texture_rect(tex, Rect2(pos - Vector2(width * 0.5, height * 0.55), Vector2(width, height)), false, Color.WHITE)
+
+func _draw_map_theme_overlay(canvas: CanvasItem) -> void:
+	if active_map_theme.is_empty():
+		return
+	var pal := CosmeticOverlay.get_map_theme_palette(active_map_theme)
+	if pal.is_empty():
+		return
+	var tint: Color = pal.get("tint", Color(0, 0, 0, 0))
+	if tint.a > 0.0:
+		canvas.draw_rect(Rect2(0, 0, 1280, 720), tint)
+	if vfx_reduced:
+		return
+	var amb := str(pal.get("ambient", ""))
+	var accent: Color = pal.get("accent", Color.WHITE)
+	if amb == "snow":
+		for i in range(28):
+			var sx := fmod(float(i) * 47.0 + anim_time * 18.0 + sin(anim_time + float(i)) * 12.0, 1280.0)
+			var sy := fmod(float(i) * 29.0 + anim_time * (26.0 + float(i % 5) * 6.0), 720.0)
+			canvas.draw_circle(Vector2(sx, sy), 2.2 + float(i % 2), Color(accent.r, accent.g, accent.b, 0.72))
+	elif amb == "lanterns":
+		for i in range(12):
+			var lx := fmod(float(i) * 113.0 + sin(anim_time * 0.7 + float(i)) * 18.0, 1240.0) + 20.0
+			var ly := 80.0 + fmod(float(i) * 61.0 + cos(anim_time * 0.6 + float(i)) * 14.0, 560.0)
+			var pulse := 0.14 + 0.08 * sin(anim_time * 2.5 + float(i))
+			canvas.draw_circle(Vector2(lx, ly), 22.0, Color(accent.r, accent.g, accent.b, pulse))
+			canvas.draw_circle(Vector2(lx, ly), 3.0, Color(1.0, 0.94, 0.72, 0.85))
+	elif amb == "new_year_lantern":
+		# Top festive pine garland with glowing paper lanterns
+		for gx in range(40, 1240, 80):
+			var sway := sin(anim_time * 1.4 + float(gx) * 0.02) * 3.0
+			canvas.draw_line(Vector2(gx, 66.0), Vector2(gx + 80, 66.0 + sway), Color(0.14, 0.42, 0.24, 0.88), 4.0)
+			var lp := Vector2(gx + 40, 78.0 + sway)
+			canvas.draw_circle(lp, 16.0, Color(1.0, 0.72, 0.24, 0.18))
+			canvas.draw_circle(lp, 5.5, Color(0.95, 0.22, 0.18, 0.92))
+			canvas.draw_circle(lp, 2.5, Color(1.0, 0.92, 0.65, 0.95))
+		# Drifting snow particles
+		for i in range(32):
+			var sx := fmod(float(i) * 43.0 + anim_time * 16.0 + sin(anim_time + float(i)) * 10.0, 1280.0)
+			var sy := fmod(float(i) * 31.0 + anim_time * (24.0 + float(i % 5) * 5.0), 720.0)
+			canvas.draw_circle(Vector2(sx, sy), 2.0 + float(i % 2), Color(0.95, 0.98, 1.0, 0.76))
+	elif amb == "petals":
+		for i in range(22):
+			var px := fmod(float(i) * 63.0 + anim_time * 24.0, 1280.0)
+			var py := fmod(float(i) * 37.0 + anim_time * 16.0 + sin(anim_time * 1.6 + float(i)) * 10.0, 720.0)
+			canvas.draw_circle(Vector2(px, py), 3.0, Color(accent.r, accent.g, accent.b, 0.68))
+
+func _draw_ambient_world_polish(canvas: CanvasItem, sim: SimMatch) -> void:
+	if vfx_reduced or sim == null:
+		return
+	var water_zones: Array = sim.map_data.get("placement_zones", {}).get("water", [])
+	for wz in water_zones:
+		var wp := Vector2(float(wz.get("x", 0.0)), float(wz.get("y", 0.0)))
+		var wr := float(wz.get("radius", 40.0))
+		var ripple_r := wr * (0.35 + 0.55 * fmod(anim_time * 0.55, 1.0))
+		var ripple_a := 0.35 * (1.0 - fmod(anim_time * 0.55, 1.0))
+		canvas.draw_arc(wp, ripple_r, 0.0, TAU, 24, Color(0.82, 0.95, 1.0, ripple_a), 1.6)
+		var sp := wp + Vector2(cos(anim_time * 1.4) * wr * 0.4, sin(anim_time * 1.9) * wr * 0.3)
+		canvas.draw_circle(sp, 2.2, Color(1.0, 1.0, 1.0, 0.65))
+	var amb := str(sim.map_data.get("verbs", {}).get("ambient", ""))
+	if amb == "lanterns" or sim.map_id in ["canal_night", "night_onion", "the_warren", "lantern_stoop"]:
+		for i in range(10):
+			var fx := fmod(float(i) * 127.0 + sin(anim_time * 0.9 + float(i)) * 22.0, 1220.0) + 30.0
+			var fy := 90.0 + fmod(float(i) * 73.0 + cos(anim_time * 0.8 + float(i)) * 18.0, 540.0)
+			var glow := 0.16 + 0.10 * sin(anim_time * 3.1 + float(i))
+			canvas.draw_circle(Vector2(fx, fy), 14.0, Color(1.0, 0.78, 0.30, glow))
+			canvas.draw_circle(Vector2(fx, fy), 2.2, Color(1.0, 0.95, 0.70, 0.85))

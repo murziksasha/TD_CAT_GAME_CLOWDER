@@ -1,0 +1,188 @@
+{
+  "achievements": [
+    {
+      "id": "first_win",
+      "name": "First Alley Victory",
+      "desc": "Win your first match in any mode.",
+      "category": "campaign",
+      "reward_fishcoin": 20,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "sprint_victor",
+      "name": "Sprint Champion",
+      "desc": "Win an 18-round Sprint match.",
+      "category": "campaign",
+      "reward_fishcoin": 25,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "bare_paw_legend",
+      "name": "Bare Paw Master",
+      "desc": "Win a match in Bare Paw mode.",
+      "category": "mastery",
+      "reward_fishcoin": 50,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "three_star_clear",
+      "name": "Three-Star Perfection",
+      "desc": "Earn 3 stars on any alley map.",
+      "category": "stars",
+      "reward_fishcoin": 25,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "star_collector_15",
+      "name": "Starlight Patrol",
+      "desc": "Collect 15 total map stars.",
+      "category": "stars",
+      "reward_fishcoin": 35,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "star_collector_30",
+      "name": "Constellation Keeper",
+      "desc": "Collect 30 total map stars.",
+      "category": "stars",
+      "reward_fishcoin": 50,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "streak_7_days",
+      "name": "Seven-Day Guardian",
+      "desc": "Reach a 7-day Daily Golden Bones streak.",
+      "category": "retention",
+      "reward_fishcoin": 30,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "boss_ironback",
+      "name": "Captain's Foil",
+      "desc": "Defeat the Ironback Captain mini-boss.",
+      "category": "bosses",
+      "reward_fishcoin": 20,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "boss_burrow",
+      "name": "Tunnel Breaker",
+      "desc": "Defeat the Burrow Rat.",
+      "category": "bosses",
+      "reward_fishcoin": 20,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "boss_bristle",
+      "name": "Quill Queller",
+      "desc": "Defeat the Bristle Rat.",
+      "category": "bosses",
+      "reward_fishcoin": 25,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "boss_monarch",
+      "name": "Crown Toppler",
+      "desc": "Defeat the Rat Monarch.",
+      "category": "bosses",
+      "reward_fishcoin": 30,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "boss_dusk",
+      "name": "Shadow Banisher",
+      "desc": "Defeat the Dusk Rat.",
+      "category": "bosses",
+      "reward_fishcoin": 35,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "boss_matriarch",
+      "name": "Matriarch's End",
+      "desc": "Defeat the Rat Matriarch.",
+      "category": "bosses",
+      "reward_fishcoin": 50,
+      "reward_cosmetic": "title_matriarch_scourge"
+    },
+    {
+      "id": "synergy_spark",
+      "name": "Teamwork Spark",
+      "desc": "Trigger your first cat synergy combo.",
+      "category": "combat",
+      "reward_fishcoin": 15,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "synergy_master",
+      "name": "Alley Tactician",
+      "desc": "Trigger 50 cat synergies across matches.",
+      "category": "combat",
+      "reward_fishcoin": 35,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "no_leak_10",
+      "name": "Unbroken Bowl",
+      "desc": "Achieve a 10-round no-leak streak in a match.",
+      "category": "combat",
+      "reward_fishcoin": 25,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "honey_keeper",
+      "name": "Honeyed Alley",
+      "desc": "Deploy Honey the Yarn Weaver in battle.",
+      "category": "roster",
+      "reward_fishcoin": 15,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "boutique_patron",
+      "name": "Royal Boutique Patron",
+      "desc": "Purchase any cosmetic from the Alley Shop or Royal Boutique.",
+      "category": "collection",
+      "reward_fishcoin": 20,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "weekly_challenger",
+      "name": "Weekly Alley Victor",
+      "desc": "Clear a Weekly Challenge map.",
+      "category": "retention",
+      "reward_fishcoin": 30,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "tutorial_grad",
+      "name": "Alley Graduate",
+      "desc": "Complete the first-time Alley Tutorial.",
+      "category": "onboarding",
+      "reward_fishcoin": 15,
+      "reward_cosmetic": ""
+    },
+    {
+      "id": "coop_first_win",
+      "title": "Paw in Paw",
+      "description": "Win a Local Co-op match with a partner.",
+      "category": "coop",
+      "reward_type": "fishcoin",
+      "reward_amount": 40
+    },
+    {
+      "id": "coop_kibble_share",
+      "title": "Generous Bowl",
+      "description": "Transfer Kibble to your Co-op partner 5 times in a single match.",
+      "category": "coop",
+      "reward_type": "fishcoin",
+      "reward_amount": 30
+    },
+    {
+      "id": "coop_dual_defense",
+      "title": "Double Clowder",
+      "description": "Win a Co-op match where both P1 and P2 placed at least 3 cats.",
+      "category": "coop",
+      "reward_type": "fishcoin",
+      "reward_amount": 50
+    }
+  ]
+}

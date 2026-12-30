@@ -15,6 +15,8 @@ var port_edit: LineEdit = null
 var host_btn: Button = null
 var join_btn: Button = null
 var local_btn: Button = null
+var kibble_mode_btn: OptionButton = null
+var selected_kibble_mode: String = "split"
 
 func setup(p_net_mgr: NetworkMgr) -> void:
 	net_mgr = p_net_mgr
@@ -69,6 +71,18 @@ func _build_ui() -> void:
 	local_desc.add_theme_font_size_override("font_size", 12)
 	local_desc.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
 	local_section.add_child(local_desc)
+
+	var km_row := HBoxContainer.new()
+	local_section.add_child(km_row)
+	var km_lbl := Label.new()
+	km_lbl.text = "Kibble Economy:"
+	km_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	km_row.add_child(km_lbl)
+	kibble_mode_btn = OptionButton.new()
+	kibble_mode_btn.add_item("Split Kibble (50/50 + Transfer [T])")
+	kibble_mode_btn.add_item("Shared Purse")
+	kibble_mode_btn.item_selected.connect(func(idx: int): selected_kibble_mode = "split" if idx == 0 else "shared")
+	km_row.add_child(kibble_mode_btn)
 
 	local_btn = Button.new()
 	local_btn.text = "⚔ Launch Local Co-op Match"

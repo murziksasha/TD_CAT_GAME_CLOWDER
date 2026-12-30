@@ -1,0 +1,152 @@
+{
+  "id": "honey",
+  "name": "Honey",
+  "title": "Yarn Weaver",
+  "category": "Alley",
+  "placement_mask": [
+    "Land"
+  ],
+  "footprint_radius": 20,
+  "cost": 420,
+  "base": {
+    "damage": 1,
+    "damage_type": "Claw",
+    "pierce": 4,
+    "range": 125,
+    "cooldown": 1.2,
+    "slow_factor": 0.35,
+    "slow_duration": 2.5,
+    "zone_radius": 48,
+    "zone_duration": 3.5
+  },
+  "paths": {
+    "path_a": {
+      "name": "Sticky Bolas",
+      "tiers": [
+        {
+          "tier": 1,
+          "name": "Amber Thread",
+          "cost": 220,
+          "slow_factor": 0.42,
+          "slow_duration": 3
+        },
+        {
+          "tier": 2,
+          "name": "Tangled Spool",
+          "cost": 450,
+          "pierce": 7,
+          "zone_radius": 60
+        },
+        {
+          "tier": 3,
+          "name": "Honeycomb Snare",
+          "cost": 1400,
+          "damage": 2,
+          "slow_factor": 0.5,
+          "zone_duration": 5
+        },
+        {
+          "tier": 4,
+          "name": "Nectar Deluge",
+          "cost": 4200,
+          "damage": 3,
+          "pierce": 12,
+          "zone_radius": 80
+        },
+        {
+          "tier": 5,
+          "name": "Golden Tapestry",
+          "cost": 21000,
+          "damage": 5,
+          "pierce": 20,
+          "slow_factor": 0.6,
+          "zone_radius": 105,
+          "zone_duration": 7
+        }
+      ]
+    },
+    "path_b": {
+      "name": "Synergy Loom",
+      "tiers": [
+        {
+          "tier": 1,
+          "name": "Marked Weave",
+          "cost": 240,
+          "mark_bonus": 1,
+          "mark_duration": 3
+        },
+        {
+          "tier": 2,
+          "name": "Bright Bobbin",
+          "cost": 480,
+          "range": 155,
+          "night_eye": true
+        },
+        {
+          "tier": 3,
+          "name": "Catalyst Cord",
+          "cost": 1500,
+          "mark_bonus": 2,
+          "cooldown": 0.9
+        },
+        {
+          "tier": 4,
+          "name": "Grand Loom",
+          "cost": 4600,
+          "mark_bonus": 3,
+          "range": 185
+        },
+        {
+          "tier": 5,
+          "name": "Sovereign Weaver",
+          "cost": 23000,
+          "mark_bonus": 4,
+          "damage": 4,
+          "cooldown": 0.7
+        }
+      ]
+    },
+    "path_c": {
+      "name": "Alley Quilter",
+      "tiers": [
+        {
+          "tier": 1,
+          "name": "Swift Stitch",
+          "cost": 200,
+          "cooldown": 0.95
+        },
+        {
+          "tier": 2,
+          "name": "Double Bolas",
+          "cost": 420,
+          "extra_projectiles": 1
+        },
+        {
+          "tier": 3,
+          "name": "Bramble Yarn",
+          "cost": 1350,
+          "damage": 2,
+          "damage_type": "Bite",
+          "zone_dps": 2
+        },
+        {
+          "tier": 4,
+          "name": "Ironclad Twine",
+          "cost": 3900,
+          "damage": 3,
+          "damage_type": "Bite",
+          "zone_dps": 4
+        },
+        {
+          "tier": 5,
+          "name": "Eternal Cocoon",
+          "cost": 19500,
+          "damage": 6,
+          "damage_type": "Bite",
+          "zone_dps": 8,
+          "pierce": 16
+        }
+      ]
+    }
+  }
+}

@@ -177,4 +177,11 @@ Non-milestone rounds are procedurally filled by content generators and must adhe
 
 For the post-launch catalog of 100 neighboring maps across 10 distinct wards, along with the 8 simulation map verbs (`Schedule`, `Sight`, `Tide`, `Lever`, `Lantern`, `Zone`, `Rewrite`, `Offset`), the 6 round families, trial contracts, and 7 new balance gates, see **[SPEC/12_WARD_ATLAS.md](12_WARD_ATLAS.md)**.
 
+---
 
+## Sprint Mode, Ward Chapters, Boss Phases & Expansion Maps
+
+- **Sprint Mode (`GameMode.SPRINT`, `content/rounds/sprint.json`)**: 18-round fast-paced mode (120 lives, 750 starting Kibble, 1.0x prices) with `ironback_captain` mini-boss on Round 12 and Burrow Rat on Round 18. Grants 35 Fishcoin + 1 Golden Bone on first clear per map (12 Fishcoin repeat).
+- **Elemental Synergies & Duo Feats (`sim/synergies.gd`, `content/synergies.json`)**: Thermal Shatter (Blast + Freeze/Chill -> +45% dmg + 48px AoE), Voltaic Corrosion (Magic + Corrosion -> 3-target 85px chain), Marked Ambush (Claw/Bite + Mark/Hex -> +35%), Steam Scald (Burn + Chill -> +30% + slow refresh), placement adjacency links (`<= 140px`), and deterministic between-round Duo Feat cards.
+- **Mini-Boss & Telegraphed Boss Phases (`content/rats.json`, `sim/match.gd`)**: `ironback_captain` mini-boss plus 66% and 33% HP phase transitions for Burrow, Monarch, and Matriarch (1.2s telegraphed wind-up, thematic add spawns, persistent HUD Boss Health Bar; Matriarch control immunity strictly preserved).
+- **Ward Chapters & 3 New Maps**: Maps are grouped into numbered Ward Chapters with Boss Maps marked and structured wave pacing in `content/rounds/ward_waves.json`. Three new Geometry-Revision-2 maps join the atlas: `winter_rooftops`, `harbor_docks_tide` (dynamic water/tide), and `sewer_sluiceways` (alternating dual-path lanes), alongside tactical enemies (`healer`, `banner`, `shield`) and playable cat **Honey (Yarn Weaver)**.

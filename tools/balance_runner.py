@@ -352,6 +352,8 @@ def test_tide_lift_100_refund():
 def test_locale_catalogue_parity():
     en = load_json("locales/en.json")
     uk = load_json("locales/uk.json")
+    ru = load_json("locales/ru.json")
+    assert set(en.keys()) == set(ru.keys()), f"ru locale key mismatch: missing={set(en.keys())-set(ru.keys())} extra={set(ru.keys())-set(en.keys())}"
     assert set(en) == set(uk), "English and Ukrainian locale keys must match exactly"
     assert en["ui.language"] == "UA" and uk["ui.language"] == "EN"
     assert uk["map.sunny_gutter"] == "Сонячна ринва"
@@ -406,6 +408,185 @@ def test_bub_headless_sim():
     assert "Bub Acid, Corrosion, Brew, Midas, Meltdown, and art verified" in res.stdout
     print("[PASS] [new] Bub Acid/Brew/Midas headless integration validated.")
 
+
+def test_round2_economy_and_interest_gates():
+    mice = json.load(open(os.path.join(BASE_DIR, "content", "mice.json"), encoding="utf-8"))
+    rats = json.load(open(os.path.join(BASE_DIR, "content", "rats.json"), encoding="utf-8"))
+    camp = json.load(open(os.path.join(BASE_DIR, "content", "rounds", "campaign.json"), encoding="utf-8"))
+    rbe_map = {}
+    for k, v in mice.get("coats", mice).items():
+        if isinstance(v, dict) and "rbe" in v:
+            rbe_map[k] = v["rbe"]
+    for k, v in rats.get("rats", rats).items():
+        if isinstance(v, dict) and "rbe" in v:
+            rbe_map[k] = v["rbe"]
+
+    econ_src = open(os.path.join(BASE_DIR, "sim", "economy.gd"), encoding="utf-8").read()
+    import re
+    m_cap = re.search(r"var interest_cap:\s*int\s*=\s*(\d+)", econ_src)
+    m_rate = re.search(r"var interest_rate:\s*float\s*=\s*([0-9.]+)", econ_src)
+    assert m_cap and m_rate, "Could not parse interest_cap/interest_rate from sim/economy.gd"
+    interest_cap = int(m_cap.group(1))
+    interest_rate = float(m_rate.group(1))
+    assert 0.01 <= interest_rate <= 0.05, f"Interest rate {interest_rate} out of [1%, 5%] band"
+
+    rounds_dict = camp.get("rounds", camp)
+    total_pop = total_eor = total_noleak = total_interest_max = 0
+    for rnum in range(1, 41):
+        for g in rounds_dict.get(str(rnum), []):
+            ut = g.get("coat", g.get("rat", g.get("type", "rust")))
+            total_pop += int(g.get("count", 1)) * rbe_map.get(ut, 1)
+        total_eor += rnum
+        total_noleak += (8 + rnum)
+        total_interest_max += interest_cap
+    grand_max = total_pop + total_eor + total_noleak + total_interest_max
+    interest_share = total_interest_max / max(1, grand_max)
+    assert interest_share <= 0.125, f"Max interest share {interest_share:.3f} exceeds 12.5% ceiling"
+    print(f"[PASS] [15/18] Economy & interest cap validated (max R1-40 interest share = {interest_share*100:.1f}% <= 12.5%).")
+
+def test_round2_golden_bones_pacing():
+    dr = json.load(open(os.path.join(BASE_DIR, "content", "daily_rewards.json"), encoding="utf-8"))
+    ps = json.load(open(os.path.join(BASE_DIR, "content", "prestige_shop.json"), encoding="utf-8"))
+    cycle = dr["cycle_golden_bones"]
+    weekly_streak = sum(cycle)
+    assert weekly_streak == 14, f"Expected 7-day streak payout = 14 Golden Bones, got {weekly_streak}"
+    mythic_prices = sorted(it["price"] for it in ps["items"] if it["category"] == "mythic_skin")
+    hat_prices = sorted(it["price"] for it in ps["items"] if it["category"] == "hat")
+    assert len(mythic_prices) >= 4 and 24 <= mythic_prices[0] <= 30, f"First mythic skin price {mythic_prices} out of [24, 30] 2-week target"
+    assert all(8 <= p <= 12 for p in hat_prices), f"Hat prices {hat_prices} out of [8, 12] week-1 target"
+    # 14 days of daily streak (28) + ~4 normal map clears (4) = 32 bones -> first mythic skin (25-30) in ~11-14 days
+    two_week_casual = weekly_streak * 2 + 4
+    days_to_first_mythic = 14.0 * mythic_prices[0] / two_week_casual
+    assert 10.0 <= days_to_first_mythic <= 16.0, f"Days to first mythic skin = {days_to_first_mythic:.1f} (expected 10-16 days)"
+    print(f"[PASS] [16/18] Golden Bones 2-week mythic skin pacing validated (~{days_to_first_mythic:.1f} days to first mythic skin).")
+
+def test_round2_honey_dps_band():
+    import glob as _glob
+    other_1t = []
+    other_eff = []
+    honey_1t = honey_eff = 0.0
+    for p in sorted(_glob.glob(os.path.join(BASE_DIR, "content", "cats", "*.json"))):
+        if p.endswith("index.json"):
+            continue
+        d = json.load(open(p, encoding="utf-8"))
+        b = d.get("base", {})
+        cost = max(1, int(d.get("cost", 1)))
+        dmg = float(b.get("damage", 0))
+        pierce = int(b.get("pierce", 1))
+        cd = max(0.05, float(b.get("cooldown", 1.0)))
+        if dmg <= 0:
+            continue
+        d1k = (dmg / cd) / cost * 1000.0
+        e1k = (dmg * min(pierce, 4) / cd) / cost * 1000.0
+        if d["id"] == "honey":
+            honey_1t, honey_eff = d1k, e1k
+        else:
+            other_1t.append(d1k)
+            other_eff.append(e1k)
+    assert min(other_1t) <= honey_1t <= max(other_1t), f"Honey 1T DPS/1k {honey_1t:.2f} outside [{min(other_1t):.2f}, {max(other_1t):.2f}]"
+    assert min(other_eff) <= honey_eff <= max(other_eff), f"Honey Eff DPS/1k {honey_eff:.2f} outside [{min(other_eff):.2f}, {max(other_eff):.2f}]"
+    print(f"[PASS] [17/18] Honey DPS-per-cost validated (1T={honey_1t:.2f}, Eff={honey_eff:.2f} within combat cat band).")
+
+def test_round2_synergy_power_ceiling():
+    syn = json.load(open(os.path.join(BASE_DIR, "content", "synergies.json"), encoding="utf-8"))
+    for sid, sdata in syn.get("synergies", {}).items():
+        b = float(sdata.get("bonus_damage_ratio", 0.0))
+        c = float(sdata.get("chain_damage_ratio", 0.0))
+        peak = max(b, c)
+        assert 0.25 <= peak <= 0.40, f"Synergy {sid} peak ratio {peak} out of [0.25, 0.40] band"
+    print("[PASS] [18/18] Synergy power ceiling validated (all synergies in 25%-40% band).")
+
+
+def test_round3_endless_scaling_and_reward_gates():
+    cfg = json.load(open(os.path.join(BASE_DIR, "content", "rounds", "endless.json"), encoding="utf-8"))
+    hp_g = float(cfg.get("hp_growth_per_wave", 0.0))
+    spd_g = float(cfg.get("speed_growth_per_wave", 0.0))
+    max_spd = float(cfg.get("max_speed_mult", 1.0))
+    assert 0.05 <= hp_g <= 0.12, f"Endless hp_growth_per_wave {hp_g} outside [0.05, 0.12]"
+    assert 0.005 <= spd_g <= 0.03, f"Endless speed_growth_per_wave {spd_g} outside [0.005, 0.03]"
+    assert 1.3 <= max_spd <= 2.0, f"Endless max_speed_mult {max_spd} outside [1.3, 2.0]"
+    # Verify monotonic HP scaling across waves 1..40
+    prev_hp = 1.0
+    for w in range(1, 41):
+        cur_hp = (1.0 + hp_g) ** w
+        assert cur_hp > prev_hp, f"Endless HP must grow monotonically at wave {w}"
+        prev_hp = cur_hp
+    rew = cfg.get("rewards", {})
+    assert int(rew.get("golden_bones_cap", -1)) == 0, "Endless must NEVER farm Golden Bones (golden_bones_cap must be 0)"
+    assert 1 <= int(rew.get("milestone_interval", 0)) <= 15, "Milestone interval must be reasonable"
+    assert 10 <= int(rew.get("milestone_fishcoin_cap_per_run", 0)) <= 200, "Endless Fishcoin cap per run must stay small (<=200)"
+    assert len(cfg.get("wave_templates", [])) >= 4, "Endless must define at least 4 wave templates"
+    print(f"[PASS] [19/19] Endless scaling & reward gates validated (HP +{hp_g*100:.1f}%/wave, speed cap {max_spd}x, 0 Golden Bones, FC cap {rew.get('milestone_fishcoin_cap_per_run')}).")
+
+def test_round4_roster_dps_band():
+    import glob as _glob
+    base_1t = []
+    base_eff = []
+    r4_stats = {}
+    for p in sorted(_glob.glob(os.path.join(BASE_DIR, "content", "cats", "*.json"))):
+        if p.endswith("index.json"):
+            continue
+        d = json.load(open(p, encoding="utf-8"))
+        b = d.get("base", {})
+        cost = max(1, int(d.get("cost", 1)))
+        dmg = float(b.get("damage", 0))
+        pierce = int(b.get("pierce", 1))
+        cd = max(0.05, float(b.get("cooldown", 1.0)))
+        if dmg <= 0:
+            continue
+        d1k = (dmg / cd) / cost * 1000.0
+        e1k = (dmg * min(pierce, 4) / cd) / cost * 1000.0
+        if d["id"] in ("cinder", "vesper"):
+            r4_stats[d["id"]] = (d1k, e1k)
+            assert len(d.get("paths", {})) == 3, f"{d['id']} must have 3 upgrade paths"
+            for pk, pv in d["paths"].items():
+                assert len(pv.get("tiers", [])) == 5, f"{d['id']}.{pk} must have 5 tiers"
+        else:
+            base_1t.append(d1k)
+            base_eff.append(e1k)
+    for cid in ("cinder", "vesper"):
+        assert cid in r4_stats, f"Missing Round 4 cat {cid}"
+        d1k, e1k = r4_stats[cid]
+        assert min(base_1t) <= d1k <= max(base_1t), f"{cid} 1T DPS/1k {d1k:.2f} outside [{min(base_1t):.2f}, {max(base_1t):.2f}]"
+        assert min(base_eff) <= e1k <= max(base_eff), f"{cid} Eff DPS/1k {e1k:.2f} outside [{min(base_eff):.2f}, {max(base_eff):.2f}]"
+    clover = json.load(open(os.path.join(BASE_DIR, "content", "heroes", "clover.json"), encoding="utf-8"))
+    cb = clover["base"]
+    c_1t = (float(cb["damage"]) / max(0.05, float(cb["cooldown"]))) / max(1, int(clover["place_cost"])) * 1000.0
+    assert 0.8 <= c_1t <= 6.0, f"Clover hero 1T DPS/1k {c_1t:.2f} outside [0.8, 6.0]"
+    assert "ability_1" in clover["active_abilities"] and "ability_2" in clover["active_abilities"]
+    print(f"[PASS] [20/20] Round 4 roster DPS-per-cost validated (cinder 1T={r4_stats['cinder'][0]:.2f}, vesper 1T={r4_stats['vesper'][0]:.2f}, clover 1T={c_1t:.2f}).")
+
+
+
+def test_round5_boss_rush_gate():
+    br = json.load(open(os.path.join(BASE_DIR, "content", "rounds", "boss_rush.json"), encoding="utf-8"))
+    rats = json.load(open(os.path.join(BASE_DIR, "content", "rats.json"), encoding="utf-8")).get("rats", {})
+    stages = br.get("stages", [])
+    assert len(stages) == 6, f"Expected 6 Boss Rush stages, got {len(stages)}"
+    for st in stages:
+        assert st["boss_id"] in rats, f"Boss Rush stage boss {st['boss_id']} missing from content/rats.json"
+    assert br["fishcoin_reward_cap"] <= 150, f"Boss Rush Fishcoin cap {br['fishcoin_reward_cap']} exceeds 150 anti-farm ceiling"
+    assert 1 <= br["first_clear_golden_bones"] <= 5, f"Boss Rush first-clear GB {br['first_clear_golden_bones']} out of [1, 5] band"
+    assert br["max_first_clear_maps_gb"] <= 10, f"Boss Rush max first-clear GB maps exceeds 10"
+    print("[PASS] [new] Round 5 Boss Rush stage scaling & reward caps validated.")
+
+
+def test_round5_daily_quests_pacing():
+    dq = json.load(open(os.path.join(BASE_DIR, "content", "daily_quests.json"), encoding="utf-8"))
+    dr = json.load(open(os.path.join(BASE_DIR, "content", "daily_rewards.json"), encoding="utf-8"))
+    ps = json.load(open(os.path.join(BASE_DIR, "content", "prestige_shop.json"), encoding="utf-8"))
+    assert dq["quests_per_day"] == 3, "Expected 3 daily quests per day"
+    assert dq["max_rerolls_per_day"] == 1, "Expected 1 daily quest reroll per day"
+    assert len(dq["pool"]) >= 10, "Expected at least 10 quests in daily pool"
+    gb_per_day = dq["all_complete_golden_bones"]
+    assert gb_per_day <= 1, f"Daily quest all-complete GB ({gb_per_day}) exceeds 1/day cap"
+    weekly_streak = sum(dr["cycle_golden_bones"])
+    # Typical active player completes 3/3 quests ~4-5 days/week -> 14 + 4..5 + 3(weekly) = ~21-22 GB/week -> first mythic (25-28 GB) in ~10-14 days
+    mythic_min = min(it["price"] for it in ps["items"] if it["category"] == "mythic_skin")
+    days_to_first_mythic = mythic_min / ((weekly_streak + gb_per_day * 5) / 7.0)
+    assert 8.0 <= days_to_first_mythic <= 16.0, f"First mythic target {days_to_first_mythic:.1f} days out of ~2-week [8, 16] window"
+    print(f"[PASS] [new] Round 5 Daily Quests & combined Golden Bones pacing validated (~{days_to_first_mythic:.1f} days to first mythic).")
+
 if __name__ == "__main__":
     print("==================================================")
     print("   CLOWDER: ALLEY SIEGE -- BALANCE HARNESS CHECKS  ")
@@ -429,6 +610,14 @@ if __name__ == "__main__":
     test_atlas_headless_sim()
     test_bub_headless_sim()
     test_modifier_headless_sim()
+    test_round2_economy_and_interest_gates()
+    test_round2_golden_bones_pacing()
+    test_round5_boss_rush_gate()
+    test_round5_daily_quests_pacing()
+    test_round2_honey_dps_band()
+    test_round2_synergy_power_ceiling()
+    test_round3_endless_scaling_and_reward_gates()
+    test_round4_roster_dps_band()
     print("==================================================")
-    print("   ALL 14 BALANCE & ATLAS GATES PASSED CLEANLY    ")
+    print("   ALL 19 BALANCE & ATLAS GATES PASSED CLEANLY    ")
     print("==================================================")

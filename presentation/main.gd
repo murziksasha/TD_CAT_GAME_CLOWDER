@@ -16,6 +16,8 @@ const WorldDraw = preload("res://presentation/world_draw.gd")
 const ActorDraw = preload("res://presentation/actor_draw.gd")
 const CombatVfx = preload("res://presentation/vfx.gd")
 const PresentationAudio = preload("res://presentation/audio.gd")
+const PresentationAccessibility = preload("res://presentation/accessibility.gd")
+const PresentationGamepadInput = preload("res://presentation/gamepad_input.gd")
 const ClowderLocalization = preload("res://presentation/localization.gd")
 const SimSaveManager = preload("res://sim/save_manager.gd")
 const AlmanacModal = preload("res://presentation/almanac_modal.gd")
@@ -28,10 +30,35 @@ const PauseModal = preload("res://presentation/pause_modal.gd")
 const WoodTheme = preload("res://presentation/wood_theme.gd")
 const InsightsModal = preload("res://presentation/insights_modal.gd")
 const ShopModal = preload("res://presentation/shop_modal.gd")
+const DailyRewardsModal = preload("res://presentation/daily_rewards_modal.gd")
+const SimDailyRewards = preload("res://sim/daily_rewards.gd")
+const SimAchievements = preload("res://sim/achievements.gd")
+const SimWeeklyChallenge = preload("res://sim/weekly_challenge.gd")
+const SimTutorial = preload("res://sim/tutorial.gd")
+const AchievementsModal = preload("res://presentation/achievements_modal.gd")
+const WeeklyChallengeModal = preload("res://presentation/weekly_challenge_modal.gd")
+const EventModal = preload("res://presentation/event_modal.gd")
+const DailyQuestsModal = preload("res://presentation/daily_quests_modal.gd")
+const CustomMapsModal = preload("res://presentation/custom_maps_modal.gd")
+const SimDailyQuests = preload("res://sim/daily_quests.gd")
+const SimSeasonalEvents = preload("res://sim/seasonal_events.gd")
+const TutorialOverlay = preload("res://presentation/tutorial_overlay.gd")
+const SimStars = preload("res://sim/stars.gd")
+const CosmeticOverlay = preload("res://presentation/cosmetic_overlay.gd")
+const SimSynergies = preload("res://sim/synergies.gd")
 const SettingsModal = preload("res://presentation/settings_modal.gd")
 const LeaderboardModal = preload("res://presentation/leaderboard_modal.gd")
 const CoopModal = preload("res://presentation/coop_modal.gd")
+const SimStoryCampaign = preload("res://sim/story_campaign.gd")
+const DialogueOverlay = preload("res://presentation/dialogue_overlay.gd")
+const StoryModal = preload("res://presentation/story_modal.gd")
+const SimReplayManager = preload("res://sim/replay_manager.gd")
+const ReplayViewer = preload("res://presentation/replay_viewer.gd")
+const SimStatsTracker = preload("res://sim/stats_tracker.gd")
+const StatsModal = preload("res://presentation/stats_modal.gd")
+const TouchInputHelper = preload("res://presentation/touch_input.gd")
 const SimLeaderboardManager = preload("res://sim/leaderboard_manager.gd")
+const SimEndless = preload("res://sim/endless.gd")
 const NetworkManager = preload("res://network/network_manager.gd")
 
 # UI node references
@@ -59,6 +86,23 @@ var selected_loadout_tricks: Array[String] = ["tuna_strike", "night_lantern", "c
 var almanac_modal: AlmanacModal = null
 var insights_modal: InsightsModal = null
 var shop_modal: ShopModal = null
+var daily_rewards_modal: DailyRewardsModal = null
+var achievements_modal: AchievementsModal = null
+var weekly_challenge_modal: WeeklyChallengeModal = null
+var event_modal: EventModal = null
+var daily_quests_modal: DailyQuestsModal = null
+var custom_maps_modal: CustomMapsModal = null
+var tutorial_overlay: TutorialOverlay = null
+var _weekly_challenge_active: bool = false
+var _weekly_challenge_key: String = ""
+var speed5_btn: Button = null
+var boss_bar_panel: PanelContainer = null
+var boss_bar_lbl: Label = null
+var boss_bar_progress: ProgressBar = null
+var kibble_toast_lbl: Label = null
+var kibble_toast_timer: float = 0.0
+var _last_seen_round_in_progress: bool = false
+var _daily_challenge_active: bool = false
 var settings_modal: SettingsModal = null
 var menu_hub_btn: Button = null
 var almanac_top_btn: Button = null
@@ -94,6 +138,22 @@ var leaderboard_modal: LeaderboardModal = null
 var leaderboard_top_btn: Button = null
 var net_mgr: NetworkManager = null
 var coop_modal: CoopModal = null
+var story_mgr: SimStoryCampaign = null
+var story_modal: StoryModal = null
+var dialogue_overlay: DialogueOverlay = null
+var replay_mgr: SimReplayManager = null
+var replay_viewer: ReplayViewer = null
+var stats_modal: StatsModal = null
+var touch_helper: TouchInputHelper = TouchInputHelper.new()
+var gamepad_input: PresentationGamepadInput = PresentationGamepadInput.new()
+var gamepad_p2_cursor: PresentationGamepadInput = PresentationGamepadInput.new()
+var last_saved_replay_id: String = ""
+var replay_mode_active: bool = false
+var replay_paused: bool = false
+var replay_speed_mult: float = 1.0
+var replay_tick_accum: float = 0.0
+var active_replay_data: Dictionary = {}
+var active_replay_action_idx: int = 0
 var coop_top_btn: Button = null
 var coop_mode_active: bool = false
 var coop_current_player: int = 1
@@ -178,6 +238,7 @@ var results_immunity_lbl: Label
 var results_coaching_lbl: Label
 var results_unlock_lbl: Label
 var results_retry_btn: Button
+var results_endless_btn: Button = null
 var results_map_btn: Button
 
 # Between-round removable-clutter card. Opening it never spends Kibble; only its
@@ -274,6 +335,7 @@ func _ready() -> void:
 	combat_vfx = CombatVfx.new()
 	presentation_audio = PresentationAudio.new()
 	presentation_audio.setup(self)
+	presentation_audio.set_music_state("menu")
 	_setup_balcony_camera()
 	_load_art()
 	_build_cat_dock()
@@ -330,7 +392,7 @@ func _load_cat_catalog() -> Dictionary:
 func _load_art() -> void:
 	if cat_catalog.is_empty():
 		_load_cat_catalog()
-	for id in cat_order + ["mittens", "duchess", "baron", "pebble"]:
+	for id in cat_order + ["mittens", "duchess", "baron", "pebble", "clover"]:
 		cat_sprites[id] = _load_sheet_or_static("res://presentation/art/cats/%s" % id)
 	for id in ["rust", "slate", "moss", "grain", "sugar", "soot", "frost", "ink", "iron", "marble", "prism", "porcelain"]:
 		mouse_sprites[id] = _load_sheet_or_static("res://presentation/art/mice/%s" % id, "_walk")
@@ -348,12 +410,35 @@ func _load_sheet_or_static(stem: String, sheet_suffix: String = "_sheet") -> Tex
 func _get_text_scale_factor() -> float:
 	if save_mgr == null:
 		return 1.0
-	var pct := int(save_mgr.data.get("settings", {}).get("text_scale", 100))
-	return clampf(float(pct) / 100.0, 1.0, 1.5)
+	var s: Dictionary = save_mgr.data.get("settings", {})
+	var pct := int(s.get("ui_scale", s.get("text_scale", 100)))
+	return PresentationAccessibility.ui_scale_factor(pct)
 
 func _apply_wood_theme() -> void:
 	var scale_factor := _get_text_scale_factor()
 	WoodTheme.apply_to_tree($CanvasLayer/HUD, scale_factor)
+	if wave_strip != null:
+		var ws_style := StyleBoxFlat.new()
+		ws_style.bg_color = Color(0.24, 0.14, 0.08, 0.92)
+		ws_style.border_color = Color(0.75, 0.56, 0.25)
+		ws_style.set_border_width_all(1)
+		ws_style.content_margin_left = 8.0
+		ws_style.content_margin_right = 8.0
+		ws_style.content_margin_top = 0.0
+		ws_style.content_margin_bottom = 0.0
+		wave_strip.add_theme_stylebox_override("panel", ws_style)
+		wave_strip.offset_top = 36.0
+		wave_strip.offset_bottom = 72.0
+		if wave_title_lbl != null:
+			wave_title_lbl.add_theme_font_size_override("font_size", 11)
+		if incoming_info != null:
+			incoming_info.add_theme_font_size_override("font_size", 11)
+		if wave_chips_box != null:
+			for ch in wave_chips_box.get_children():
+				for sub in ch.get_children():
+					if sub is Label:
+						sub.add_theme_font_size_override("font_size", 11)
+		wave_strip.size = Vector2(wave_strip.size.x, 24.0)
 
 	# Theme dock scrollbar with matching wood & brass styling
 	var scroll_bg := StyleBoxFlat.new()
@@ -415,8 +500,12 @@ func _init_simulation(p_map_id: String = "", p_mode: int = -1) -> void:
 	sim = SimMatch.new()
 	var mice_data = _load_json("res://content/mice.json")
 	var rats_data = _load_json("res://content/rats.json")
-	var campaign_rounds = _load_json("res://content/rounds/campaign.json")
-	var round_data = campaign_rounds if not campaign_rounds.is_empty() else _load_json("res://content/rounds/sunny.json")
+	var round_data: Dictionary = {}
+	if current_mode == SimConstants.GameMode.SPRINT:
+		round_data = _load_json("res://content/rounds/sprint.json")
+	if round_data.is_empty():
+		var campaign_rounds = _load_json("res://content/rounds/campaign.json")
+		round_data = campaign_rounds if not campaign_rounds.is_empty() else _load_json("res://content/rounds/sunny.json")
 	var map_data = _load_json("res://content/maps/%s.json" % current_map_id)
 	
 	var cat_bps := _load_cat_catalog()
@@ -425,7 +514,8 @@ func _init_simulation(p_map_id: String = "", p_mode: int = -1) -> void:
 		"mittens": _load_json("res://content/heroes/mittens.json"),
 		"duchess": _load_json("res://content/heroes/duchess.json"),
 		"baron": _load_json("res://content/heroes/baron.json"),
-		"pebble": _load_json("res://content/heroes/pebble.json")
+		"pebble": _load_json("res://content/heroes/pebble.json"),
+		"clover": _load_json("res://content/heroes/clover.json")
 	}
 	
 	var modifier_rules := _load_json("res://content/modifiers.json")
@@ -482,7 +572,8 @@ func _build_cat_dock() -> void:
 		{"id": "mittens", "name": "Mittens", "cost": 600, "is_hero": true},
 		{"id": "duchess", "name": "Duchess", "cost": 750, "is_hero": true},
 		{"id": "baron", "name": "Baron Salt", "cost": 700, "is_hero": true},
-		{"id": "pebble", "name": "Sister Pebble", "cost": 900, "is_hero": true}
+		{"id": "pebble", "name": "Sister Pebble", "cost": 900, "is_hero": true},
+		{"id": "clover", "name": "Captain Clover", "cost": 725, "is_hero": true}
 	])
 	
 	for c in cats_to_show:
@@ -588,6 +679,14 @@ func _connect_ui_signals() -> void:
 		speed1_btn.pressed.connect(func(): _set_speed(1))
 		speed2_btn.pressed.connect(func(): _set_speed(2))
 		speed3_btn.pressed.connect(func(): _set_speed(3))
+		var sp_parent := speed3_btn.get_parent()
+		if sp_parent != null and sp_parent.get_node_or_null("Speed5Btn") == null:
+			speed5_btn = Button.new()
+			speed5_btn.name = "Speed5Btn"
+			speed5_btn.text = "5x"
+			speed5_btn.custom_minimum_size = Vector2(26, 20)
+			speed5_btn.pressed.connect(func(): _set_speed(5))
+			sp_parent.add_child(speed5_btn)
 		
 		target_priority_btn.pressed.connect(_on_cycle_target_priority)
 		target_first_btn.pressed.connect(func(): _set_target_priority(SimConstants.TargetPriority.FIRST))
@@ -745,9 +844,16 @@ func _setup_extended_ui() -> void:
 	res_btn_hbox.add_theme_constant_override("separation", 18)
 	res_vbox.add_child(res_btn_hbox)
 	
+	results_endless_btn = Button.new()
+	results_endless_btn.text = "♾️ Endless Mode"
+	results_endless_btn.custom_minimum_size = Vector2(155, 42)
+	results_endless_btn.visible = false
+	results_endless_btn.pressed.connect(_on_continue_endless)
+	res_btn_hbox.add_child(results_endless_btn)
+
 	results_retry_btn = Button.new()
 	results_retry_btn.text = "🔄 Retry Match"
-	results_retry_btn.custom_minimum_size = Vector2(160, 42)
+	results_retry_btn.custom_minimum_size = Vector2(150, 42)
 	results_retry_btn.pressed.connect(_on_results_retry)
 	res_btn_hbox.add_child(results_retry_btn)
 	
@@ -756,6 +862,12 @@ func _setup_extended_ui() -> void:
 	results_map_btn.custom_minimum_size = Vector2(160, 42)
 	results_map_btn.pressed.connect(_on_results_map_select)
 	res_btn_hbox.add_child(results_map_btn)
+
+	var results_replay_btn := Button.new()
+	results_replay_btn.text = "Watch Replay"
+	results_replay_btn.custom_minimum_size = Vector2(130, 42)
+	results_replay_btn.pressed.connect(func(): _start_replay_playback(last_saved_replay_id))
+	res_btn_hbox.add_child(results_replay_btn)
 
 	var results_lead_btn := Button.new()
 	results_lead_btn.text = "Top 100"
@@ -896,6 +1008,7 @@ func _on_trick_button_pressed(trick_id: String) -> void:
 		return
 	var target_world_pos = _screen_to_world(Vector2(640, 360))
 	var res = sim.use_trick(trick_id, target_world_pos)
+	if res is Dictionary and bool(res.get("ok", true)): _advance_tutorial("use_trick")
 	if res.get("success", false):
 		presentation_audio.note({"type": "fire", "cat": "biscuit" if trick_id == "tuna_strike" else "miso"})
 		_update_ui()
@@ -905,6 +1018,34 @@ func _show_results_dialog(won: bool) -> void:
 		return
 	results_modal.visible = true
 	MenuMotion.rebind(results_modal)
+	PresentationGamepadInput.setup_modal_focus(results_modal)
+	if actor_drawer != null:
+		actor_drawer.match_end_state = "victory" if won else "defeat"
+	if won and _daily_challenge_active and save_mgr != null:
+		_daily_challenge_active = false
+		SimDailyRewards.record_daily_challenge_completed(save_mgr, int(Time.get_unix_time_from_system()))
+		save_mgr.save_profile()
+	if presentation_audio != null:
+		if won:
+			presentation_audio.play_victory()
+		else:
+			presentation_audio.play_defeat()
+	if results_endless_btn != null:
+		results_endless_btn.visible = won and not sim.endless_mode and testing_lab == null and current_mode != ALLEY_CRAWL_MODE
+	if not won and sim.endless_mode:
+		var e_cleared := sim.endless_rounds_cleared()
+		var used_cats: Array[String] = []
+		for t in sim.towers:
+			if not used_cats.has(t.cat_id):
+				used_cats.append(t.cat_id)
+		if lead_mgr != null:
+			lead_mgr.record_endless_run("AlleyKeeper", current_map_id, sim.current_round, sim.endless_start_round, used_cats, selected_loadout_hero_id, current_mode)
+		if save_mgr != null:
+			var rew := SimEndless.calculate_milestone_rewards(e_cleared, sim.endless_config)
+			var fc_rew := int(rew.get("fishcoin", 0))
+			if fc_rew > 0:
+				save_mgr.add_fishcoin(fc_rew)
+				save_mgr.save_profile()
 	if won:
 		results_title_lbl.text = "🏆 VICTORY — Alley Cleared!"
 		results_title_lbl.add_theme_color_override("font_color", Color(0.4, 1.0, 0.4))
@@ -922,8 +1063,33 @@ func _show_results_dialog(won: bool) -> void:
 				feat_names.append(fname)
 	var feat_summary := "%d (%s)" % [total_feats, ", ".join(feat_names)] if total_feats > 0 else "0"
 
-	results_stats_lbl.text = "Rounds: %d/%d | Lives Left: %d | Peak Kibble: %d | Feats Taken: %s" % [
-		sim.current_round, sim.max_rounds, sim.lives, sim.peak_kibble, feat_summary
+	var star_str := ""
+	if won and save_mgr != null and testing_lab == null and current_mode != ALLEY_CRAWL_MODE:
+		var m_summary := {
+			"won": true,
+			"starting_lives": sim.max_lives,
+			"ending_lives": sim.lives,
+			"cats_sold": sim.sells_count,
+			"max_cats_fielded": sim.max_cats_placed,
+			"tricks_used": sim.tricks_used_count,
+			"total_kibble_spent": sim.total_kibble_spent,
+			"best_no_leak_streak": sim.best_no_leak_streak
+		}
+		var star_res := SimStars.record_map_stars(save_mgr, current_map_id, sim.map_data, m_summary)
+		if _weekly_challenge_active and not _weekly_challenge_key.is_empty():
+			var wres := SimWeeklyChallenge.claim_weekly_clear(save_mgr, _weekly_challenge_key, int(Time.get_unix_time_from_system()))
+			if bool(wres.get("success", false)):
+				m_summary["weekly_clear"] = true
+			_weekly_challenge_active = false
+		m_summary["mode"] = "sprint" if current_mode == SimConstants.GameMode.SPRINT else ("bare_paw" if current_mode == SimConstants.GameMode.BARE_PAW else "alley")
+		_evaluate_and_toast_achievements(m_summary)
+		save_mgr.save_profile()
+		var sc := int(star_res.get("stars", 0))
+		star_str = " | Stars: %s" % ("★".repeat(sc) + "☆".repeat(3 - sc))
+		if int(star_res.get("fishcoin_awarded", 0)) > 0:
+			star_str += " (+%d FC)" % int(star_res["fishcoin_awarded"])
+	results_stats_lbl.text = "Rounds: %d/%d | Lives Left: %d | Peak Kibble: %d | Feats Taken: %s%s" % [
+		sim.current_round, sim.max_rounds, sim.lives, sim.peak_kibble, feat_summary, star_str
 	]
 	
 	if sim.leak_history.is_empty():
@@ -1000,7 +1166,25 @@ func _show_results_dialog(won: bool) -> void:
 			0,
 			sim.active_modifier
 		)
+		if won and story_mgr != null:
+			var ch_res := story_mgr.complete_chapter_for_map(current_map_id, save_mgr)
+			if not str(ch_res.get("completed_chapter", "")).is_empty():
+				save_mgr.save_profile()
+			var post_sc = ch_res.get("post_scene", {})
+			if post_sc is Dictionary and not post_sc.is_empty() and DisplayServer.get_name() != "headless" and dialogue_overlay != null:
+				dialogue_overlay.play_scene(post_sc)
+		var cat_dmg_map: Dictionary = {}
+		for t in sim.towers:
+			cat_dmg_map[t.cat_id] = int(cat_dmg_map.get(t.cat_id, 0)) + int(round(t.damage_dealt))
+		if sim.hero != null and sim.hero.total_damage > 0.0:
+			cat_dmg_map[sim.hero.id] = int(cat_dmg_map.get(sim.hero.id, 0)) + int(round(sim.hero.total_damage))
+		SimStatsTracker.record_match(save_mgr, sim.mode, won, cat_dmg_map, sim.pops_by_type, sim.total_kibble_spent + sim.economy.kibble, sim.current_round if sim.endless_active else 0)
+		save_mgr.save_profile()
 		_update_profile_badge()
+
+	# Save deterministic replay
+	if replay_mgr != null and not replay_mode_active and testing_lab == null and alley_crawl_session == null:
+		last_saved_replay_id = replay_mgr.finalize_and_save(sim, won)
 
 	# Record match in Leaderboard Manager
 	var lead_res: Dictionary = {}
@@ -1513,6 +1697,21 @@ func _on_start_local_coop() -> void:
 		coop_player_toggle_btn.text = "🐱 P1 (Teal)"
 		coop_player_toggle_btn.add_theme_color_override("font_color", Color(0.2, 0.85, 0.95))
 	_on_results_retry()
+	if sim != null:
+		var km := coop_modal.selected_kibble_mode if coop_modal != null else "split"
+		sim.enable_coop(km, selected_loadout_hero_id, "duchess")
+
+func _on_coop_map_selected(map_id: String, mode: int, modifier_id: String) -> void:
+	coop_mode_active = true
+	coop_current_player = 1
+	if coop_player_toggle_btn != null:
+		coop_player_toggle_btn.visible = true
+		coop_player_toggle_btn.text = "🐱 P1 (Teal)"
+		coop_player_toggle_btn.add_theme_color_override("font_color", Color(0.2, 0.85, 0.95))
+	_on_map_card_chosen(map_id, mode, modifier_id)
+	if sim != null:
+		var km := coop_modal.selected_kibble_mode if coop_modal != null else "split"
+		sim.enable_coop(km, selected_loadout_hero_id, "duchess")
 
 func _on_start_network_coop(is_host: bool) -> void:
 	coop_mode_active = true
@@ -1558,18 +1757,85 @@ func _setup_meta_screens() -> void:
 	shop_modal = ShopModal.new()
 	shop_modal.setup(save_mgr)
 	shop_modal.visible = false
+	shop_modal.cosmetics_changed.connect(_sync_equipped_cosmetics)
 	$CanvasLayer/HUD.add_child(shop_modal)
+
+	daily_rewards_modal = DailyRewardsModal.new()
+	daily_rewards_modal.setup(save_mgr)
+	daily_rewards_modal.visible = false
+	daily_rewards_modal.launch_daily_challenge.connect(_on_launch_daily_challenge)
+	daily_rewards_modal.rewards_claimed.connect(func(_r): if presentation_audio != null: presentation_audio.play_daily_reward(); _update_profile_badge(); _evaluate_and_toast_achievements(); if title_menu != null: title_menu.update_profile_display(save_mgr))
+	$CanvasLayer/HUD.add_child(daily_rewards_modal)
+
+	achievements_modal = AchievementsModal.new()
+	achievements_modal.setup(save_mgr)
+	achievements_modal.visible = false
+	$CanvasLayer/HUD.add_child(achievements_modal)
+
+	weekly_challenge_modal = WeeklyChallengeModal.new()
+	weekly_challenge_modal.setup(save_mgr)
+	weekly_challenge_modal.visible = false
+	weekly_challenge_modal.launch_weekly_challenge.connect(_on_launch_weekly_challenge)
+	$CanvasLayer/HUD.add_child(weekly_challenge_modal)
+
+	tutorial_overlay = TutorialOverlay.new()
+	tutorial_overlay.setup(save_mgr)
+	tutorial_overlay.visible = false
+	$CanvasLayer/HUD.add_child(tutorial_overlay)
+	_sync_equipped_cosmetics()
+	if kibble_toast_lbl == null:
+		kibble_toast_lbl = Label.new()
+		kibble_toast_lbl.name = "KibbleBreakdownToast"
+		kibble_toast_lbl.visible = false
+		kibble_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		kibble_toast_lbl.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		kibble_toast_lbl.offset_top = 74.0
+		kibble_toast_lbl.offset_bottom = 96.0
+		kibble_toast_lbl.add_theme_font_size_override("font_size", 12)
+		kibble_toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45))
+		kibble_toast_lbl.add_theme_color_override("font_outline_color", Color(0.12, 0.08, 0.04))
+		kibble_toast_lbl.add_theme_constant_override("outline_size", 3)
+		$CanvasLayer/HUD.add_child(kibble_toast_lbl)
+	if boss_bar_panel == null:
+		boss_bar_panel = PanelContainer.new()
+		boss_bar_panel.name = "BossBarPanel"
+		boss_bar_panel.visible = false
+		boss_bar_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		boss_bar_panel.offset_left = -210.0
+		boss_bar_panel.offset_right = 210.0
+		boss_bar_panel.offset_top = 98.0
+		boss_bar_panel.offset_bottom = 142.0
+		var b_vbox := VBoxContainer.new()
+		b_vbox.add_theme_constant_override("separation", 2)
+		boss_bar_panel.add_child(b_vbox)
+		boss_bar_lbl = Label.new()
+		boss_bar_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		boss_bar_lbl.add_theme_font_size_override("font_size", 12)
+		boss_bar_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+		b_vbox.add_child(boss_bar_lbl)
+		boss_bar_progress = ProgressBar.new()
+		boss_bar_progress.custom_minimum_size = Vector2(390, 14)
+		boss_bar_progress.show_percentage = false
+		b_vbox.add_child(boss_bar_progress)
+		$CanvasLayer/HUD.add_child(boss_bar_panel)
 
 	settings_modal = SettingsModal.new()
 	settings_modal.setup(save_mgr, mouse_sprites)
 	settings_modal.visible = false
 	settings_modal.settings_changed.connect(_on_settings_modal_changed)
+	settings_modal.replay_tutorial_pressed.connect(func():
+		SimTutorial.reset(save_mgr)
+		if tutorial_overlay != null:
+			tutorial_overlay.refresh()
+	)
 	$CanvasLayer/HUD.add_child(settings_modal)
 
 	map_select_modal = MapSelectModal.new()
 	map_select_modal.setup(save_mgr, localization)
 	map_select_modal.visible = false
 	map_select_modal.map_mode_selected.connect(_on_map_card_chosen)
+	map_select_modal.coop_map_selected.connect(_on_coop_map_selected)
+	map_select_modal.story_pressed.connect(_open_story_modal)
 	map_select_modal.closed.connect(func(): _toggle_title_menu())
 	$CanvasLayer/HUD.add_child(map_select_modal)
 
@@ -1604,9 +1870,14 @@ func _setup_meta_screens() -> void:
 	title_menu.setup(save_mgr, prop_sprites)
 	title_menu.visible = (DisplayServer.get_name() != "headless")
 	title_menu.leaderboard_pressed.connect(_open_leaderboard)
+	title_menu.stats_pressed.connect(_open_stats_modal)
 	$CanvasLayer/HUD.add_child(title_menu)
 
 	title_menu.play_pressed.connect(_open_map_select)
+	title_menu.story_pressed.connect(_open_story_modal)
+	title_menu.daily_rewards_pressed.connect(_open_daily_rewards)
+	title_menu.weekly_challenge_pressed.connect(_open_weekly_challenge)
+	title_menu.achievements_pressed.connect(_open_achievements)
 	title_menu.build_alley_pressed.connect(_open_map_constructor)
 	title_menu.set_build_label(localization.text("ui.build_alley", "Build an Alley"))
 	title_menu.almanac_pressed.connect(_open_almanac)
@@ -1625,12 +1896,168 @@ func _setup_meta_screens() -> void:
 	)
 	$CanvasLayer/HUD.add_child(map_constructor)
 
+	story_mgr = SimStoryCampaign.new()
+	story_modal = StoryModal.new()
+	story_modal.setup(save_mgr, story_mgr, localization)
+	story_modal.visible = false
+	story_modal.scene_selected.connect(func(sc: Dictionary):
+		if dialogue_overlay != null:
+			dialogue_overlay.play_scene(sc)
+	)
+	story_modal.closed.connect(func():
+		if title_menu != null:
+			title_menu.visible = true
+	)
+	$CanvasLayer/HUD.add_child(story_modal)
+
+	stats_modal = StatsModal.new()
+	stats_modal.setup(save_mgr, localization)
+	stats_modal.visible = false
+	stats_modal.closed.connect(func():
+		if title_menu != null:
+			title_menu.visible = true
+	)
+	$CanvasLayer/HUD.add_child(stats_modal)
+
+	dialogue_overlay = DialogueOverlay.new()
+	dialogue_overlay.setup(localization)
+	dialogue_overlay.dialogue_finished.connect(func(sid: String):
+		if story_mgr != null and save_mgr != null and not sid.is_empty():
+			if story_mgr.mark_scene_seen(sid, save_mgr):
+				save_mgr.save_profile()
+	)
+	$CanvasLayer/HUD.add_child(dialogue_overlay)
+
+	replay_mgr = SimReplayManager.new()
+	replay_viewer = ReplayViewer.new()
+	replay_viewer.setup(localization)
+	replay_viewer.seek_requested.connect(_on_replay_seek)
+	replay_viewer.speed_changed.connect(func(spd: float): replay_speed_mult = spd)
+	replay_viewer.paused_changed.connect(func(p: bool): replay_paused = p)
+	replay_viewer.favorite_toggled.connect(func(rid: String):
+		if replay_mgr != null and not rid.is_empty():
+			var fav := replay_mgr.toggle_favorite(rid)
+			replay_viewer.set_favorite_state(fav)
+	)
+	replay_viewer.exit_requested.connect(_exit_replay_mode)
+	$CanvasLayer/HUD.add_child(replay_viewer)
+	if leaderboard_modal != null:
+		leaderboard_modal.watch_replay_pressed.connect(_start_replay_playback)
+
 	MenuMotion.arm(title_menu)
 	MenuMotion.arm(map_select_modal)
 	MenuMotion.arm(almanac_modal)
 	MenuMotion.arm(shop_modal)
+	MenuMotion.arm(daily_rewards_modal)
 	MenuMotion.arm(results_modal)
 	MenuMotion.arm(map_constructor)
+
+func _build_replay_content_bundle(p_map_id: String, p_mode: int) -> Dictionary:
+	var rounds_path := "res://content/rounds/sunny.json"
+	if p_mode == SimConstants.GameMode.SPRINT:
+		rounds_path = "res://content/rounds/sprint.json"
+	elif p_mode != SimConstants.GameMode.SUNNY:
+		rounds_path = "res://content/rounds/campaign.json"
+	return {
+		"mice": _load_json("res://content/mice.json"),
+		"rats": _load_json("res://content/rats.json"),
+		"cats": _load_cat_catalog(),
+		"heroes": {
+			"mittens": _load_json("res://content/heroes/mittens.json"),
+			"duchess": _load_json("res://content/heroes/duchess.json"),
+			"baron": _load_json("res://content/heroes/baron.json"),
+			"pebble": _load_json("res://content/heroes/pebble.json"),
+			"clover": _load_json("res://content/heroes/clover.json")
+		},
+		"rounds": _load_json(rounds_path),
+		"map": _load_json("res://content/maps/%s.json" % p_map_id),
+		"modifier_rules": _load_json("res://content/modifiers.json"),
+		"tricks": _load_json("res://content/tricks.json")
+	}
+
+func _start_replay_playback(rid: String = "") -> void:
+	if replay_mgr == null:
+		return
+	var target_id := rid
+	if target_id.is_empty():
+		var all_r := replay_mgr.list_replays()
+		if all_r.is_empty():
+			return
+		target_id = str(all_r[0].get("id", ""))
+	var rdata := replay_mgr.load_replay(target_id)
+	if rdata.is_empty():
+		return
+	_close_all_modals()
+	if results_modal != null:
+		results_modal.visible = false
+	active_replay_data = rdata
+	active_replay_action_idx = 0
+	replay_mode_active = true
+	replay_paused = false
+	replay_speed_mult = 1.0
+	replay_tick_accum = 0.0
+	current_map_id = str(rdata.get("map", "sunny_gutter"))
+	current_mode = int(rdata.get("mode", SimConstants.GameMode.SUNNY))
+	var bundle := _build_replay_content_bundle(current_map_id, current_mode)
+	sim = SimReplayManager.run_replay_to_tick(rdata, 0, bundle)
+	if replay_viewer != null:
+		replay_viewer.open_replay(target_id, maxi(1, int(rdata.get("final_tick", 1))), bool(rdata.get("favorite", false)))
+
+func _on_replay_seek(target_tick: int) -> void:
+	if not replay_mode_active or active_replay_data.is_empty():
+		return
+	var bundle := _build_replay_content_bundle(current_map_id, current_mode)
+	sim = SimReplayManager.run_replay_to_tick(active_replay_data, target_tick, bundle)
+	var acts: Array = active_replay_data.get("actions", [])
+	active_replay_action_idx = 0
+	while active_replay_action_idx < acts.size() and int(acts[active_replay_action_idx].get("tick", 0)) <= target_tick:
+		active_replay_action_idx += 1
+
+func _exit_replay_mode() -> void:
+	replay_mode_active = false
+	replay_paused = false
+	active_replay_data = {}
+	if replay_viewer != null:
+		replay_viewer.visible = false
+	_toggle_title_menu()
+
+func _handle_touch_event(event: InputEvent) -> void:
+	if touch_helper == null:
+		return
+	var now_sec := float(Time.get_ticks_msec()) * 0.001
+	var vp_size := get_viewport_rect().size
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			touch_helper.on_touch_down(st.index, st.position, now_sec)
+		else:
+			touch_helper.on_touch_up(st.index, st.position, now_sec)
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		touch_helper.on_touch_drag(sd.index, sd.position, sd.relative, vp_size, Vector2(1280.0, 720.0))
+
+func _open_stats_modal() -> void:
+	_close_all_modals()
+	if stats_modal != null:
+		stats_modal.refresh()
+		stats_modal.visible = true
+		MenuMotion.rebind(stats_modal)
+
+func _open_story_modal() -> void:
+	_close_all_modals()
+	if story_modal != null:
+		story_modal.refresh()
+		story_modal.visible = true
+		MenuMotion.rebind(story_modal)
+
+func _maybe_play_story_scene(p_map_id: String, trigger: String) -> void:
+	if story_mgr == null or dialogue_overlay == null or save_mgr == null:
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	var pending := story_mgr.get_pending_scene(p_map_id, trigger, save_mgr)
+	if not pending.is_empty():
+		dialogue_overlay.play_scene(pending)
 
 func _open_map_select() -> void:
 	_close_all_modals()
@@ -1638,6 +2065,7 @@ func _open_map_select() -> void:
 		map_select_modal.refresh()
 		map_select_modal.visible = true
 		MenuMotion.rebind(map_select_modal)
+	PresentationGamepadInput.setup_modal_focus(map_select_modal)
 
 func _on_map_card_chosen(p_map_id: String, p_mode: int, p_modifier: String = "") -> void:
 	if p_mode == TESTING_LAB_MODE or p_mode == ALLEY_CRAWL_MODE:
@@ -1651,6 +2079,9 @@ func _start_match_from_loadout(p_map_id: String, p_mode: int, hero_id: String, t
 	selected_loadout_hero_id = hero_id
 	selected_loadout_tricks = tricks.duplicate()
 	_close_all_modals()
+	if actor_drawer != null:
+		actor_drawer.match_end_state = ""
+	_last_seen_round_in_progress = false
 	current_map_id = p_map_id
 	current_mode = p_mode
 	if map_select_btn != null:
@@ -1663,17 +2094,28 @@ func _start_match_from_loadout(p_map_id: String, p_mode: int, hero_id: String, t
 			if mode_select_btn.get_item_id(i) == p_mode:
 				mode_select_btn.selected = i
 				break
+	if presentation_audio != null:
+		presentation_audio.play_music_for_map(p_map_id)
 	_on_results_retry()
+	if p_mode != TESTING_LAB_MODE and p_mode != ALLEY_CRAWL_MODE and story_mgr != null:
+		var pre_sc := story_mgr.get_pending_scene(p_map_id, "pre_chapter", save_mgr)
+		if not pre_sc.is_empty():
+			_maybe_play_story_scene(p_map_id, "pre_chapter")
+		else:
+			_maybe_play_story_scene(p_map_id, "pre_boss")
 
 func _close_all_modals() -> void:
 	if title_menu != null: title_menu.visible = false
 	if map_select_modal != null: map_select_modal.visible = false
+	if story_modal != null: story_modal.visible = false
+	if stats_modal != null: stats_modal.visible = false
 	if loadout_modal != null: loadout_modal.visible = false
 	if pause_modal != null: pause_modal.visible = false
 	if den_modal != null: den_modal.visible = false
 	if almanac_modal != null: almanac_modal.visible = false
 	if insights_modal != null: insights_modal.visible = false
 	if shop_modal != null: shop_modal.visible = false
+	if daily_rewards_modal != null: daily_rewards_modal.visible = false
 	if settings_modal != null: settings_modal.visible = false
 	if leaderboard_modal != null: leaderboard_modal.visible = false
 	if coop_modal != null: coop_modal.visible = false
@@ -1699,6 +2141,71 @@ func _open_insights() -> void:
 		WoodTheme.apply_to_tree(insights_modal, _get_text_scale_factor())
 		insights_modal.visible = true
 
+func _sync_equipped_cosmetics() -> void:
+	if save_mgr == null:
+		return
+	var eq := save_mgr.get_equipped_cosmetics()
+	if actor_drawer != null:
+		actor_drawer.equipped_cosmetics = eq
+	if world_drawer != null:
+		world_drawer.active_map_theme = str(eq.get("global", {}).get("map_theme", ""))
+	queue_redraw()
+
+func _open_daily_rewards() -> void:
+	_close_all_modals()
+	if daily_rewards_modal != null:
+		daily_rewards_modal.refresh()
+		daily_rewards_modal.visible = true
+		MenuMotion.rebind(daily_rewards_modal)
+
+func _open_weekly_challenge() -> void:
+	_close_all_modals()
+	if weekly_challenge_modal != null:
+		weekly_challenge_modal.refresh()
+		weekly_challenge_modal.visible = true
+		MenuMotion.rebind(weekly_challenge_modal)
+
+func _open_achievements() -> void:
+	_close_all_modals()
+	if achievements_modal != null:
+		achievements_modal.refresh()
+		achievements_modal.visible = true
+		MenuMotion.rebind(achievements_modal)
+
+func _on_launch_daily_challenge(p_map_id: String, p_mode: int, p_modifier: String) -> void:
+	_daily_challenge_active = true
+	_weekly_challenge_active = false
+	_start_match_from_loadout(p_map_id, p_mode, "mittens", selected_loadout_tricks, p_modifier)
+
+func _on_launch_weekly_challenge(challenge: Dictionary) -> void:
+	_weekly_challenge_active = true
+	_daily_challenge_active = false
+	_weekly_challenge_key = str(challenge.get("week_key", WeeklyChallengeModal.current_iso_week_key()))
+	var wmode := SimConstants.GameMode.SPRINT if str(challenge.get("mode", "alley")) == "sprint" else SimConstants.GameMode.ALLEY
+	var mods: Array = challenge.get("modifiers", [])
+	var mod_id := str(mods[0].get("id", "")) if not mods.is_empty() else ""
+	_start_match_from_loadout(str(challenge.get("map_id", "sunny_gutter")), wmode, "mittens", selected_loadout_tricks, mod_id)
+
+func _advance_tutorial(action_id: String) -> void:
+	if save_mgr == null:
+		return
+	var res := SimTutorial.advance_if_matches(save_mgr, action_id)
+	if tutorial_overlay != null:
+		tutorial_overlay.refresh()
+	if bool(res.get("completed", false)):
+		_evaluate_and_toast_achievements()
+
+func _evaluate_and_toast_achievements(summary: Dictionary = {}) -> void:
+	if save_mgr == null:
+		return
+	var unlocked := SimAchievements.evaluate_and_unlock(save_mgr, summary)
+	if not unlocked.is_empty() and kibble_toast_lbl != null:
+		var names: Array[String] = []
+		for u in unlocked:
+			names.append(str(u.get("name", "")))
+		kibble_toast_lbl.text = "Achievement Unlocked: " + ", ".join(names)
+		kibble_toast_timer = 4.0
+
 func _open_shop(tab: String = "regular") -> void:
 	_close_all_modals()
 	if shop_modal != null:
@@ -1706,6 +2213,7 @@ func _open_shop(tab: String = "regular") -> void:
 		shop_modal._select_tab(tab)
 		WoodTheme.apply_to_tree(shop_modal, _get_text_scale_factor())
 		MenuMotion.rebind(shop_modal)
+	PresentationGamepadInput.setup_modal_focus(shop_modal)
 
 func _open_settings() -> void:
 	_close_all_modals()
@@ -1722,17 +2230,30 @@ func _toggle_title_menu() -> void:
 		_close_all_modals()
 		title_menu.update_profile_display(save_mgr)
 		title_menu.visible = true
+		if presentation_audio != null:
+			presentation_audio.set_music_state("menu")
 
 func _apply_comfort_settings() -> void:
 	if save_mgr == null:
 		return
 	var s: Dictionary = save_mgr.data.get("settings", {})
+	var rf := bool(s.get("reduce_flashing", s.get("vfx_reduced", false)))
 	if combat_vfx != null:
-		combat_vfx.reduced = bool(s.get("vfx_reduced", false))
+		combat_vfx.reduced = rf
+	if actor_drawer != null:
+		actor_drawer.reduce_flashing = rf
+		actor_drawer.colorblind_mode = PresentationAccessibility.normalize_colorblind_mode(str(s.get("colorblind_mode", "none")))
+	if world_drawer != null:
+		world_drawer.vfx_reduced = rf
+		world_drawer.high_contrast_path = bool(s.get("high_contrast_path", false))
+	if combat_vfx != null:
 		var shake := str(s.get("screen_shake", "low")).to_lower()
 		combat_vfx.shake_mode = 0 if shake == "off" else (2 if shake == "full" else 1)
+	PresentationAccessibility.apply_keybindings(s.get("keybindings", {}))
+	PresentationGamepadInput.apply_gamepad_bindings(s.get("gamepad_bindings", {}))
+	gamepad_input.layout_preference = PresentationGamepadInput.normalize_layout(str(s.get("gamepad_layout", "auto")))
 	if presentation_audio != null:
-		presentation_audio.master_volume = float(s.get("audio_volume", 0.8))
+		presentation_audio.apply_settings(s)
 
 func _on_settings_modal_changed() -> void:
 	if save_mgr == null:
@@ -1746,6 +2267,16 @@ func _on_settings_modal_changed() -> void:
 			localization.setup(lang)
 			_refresh_language_ui()
 			_update_ui()
+
+func _on_continue_endless() -> void:
+	if sim == null or not sim.enter_endless_mode():
+		return
+	if results_modal != null:
+		results_modal.visible = false
+	if actor_drawer != null:
+		actor_drawer.match_end_state = ""
+	match_paused = false
+	_update_ui()
 
 func _on_results_retry() -> void:
 	if results_modal != null:
@@ -1907,9 +2438,29 @@ func _set_speed(spd: int) -> void:
 	speed1_btn.disabled = (spd == 1)
 	speed2_btn.disabled = (spd == 2)
 	speed3_btn.disabled = (spd == 3)
+	if speed5_btn != null:
+		speed5_btn.disabled = (spd == 5)
 
 func _physics_process(_delta: float) -> void:
 	if sim == null:
+		return
+	if replay_mode_active:
+		if not replay_paused:
+			var final_t := int(active_replay_data.get("final_tick", 0))
+			var acts: Array = active_replay_data.get("actions", [])
+			replay_tick_accum += replay_speed_mult
+			var steps_to_run := int(replay_tick_accum)
+			replay_tick_accum -= float(steps_to_run)
+			for _r in range(steps_to_run):
+				if sim.tick_counter >= final_t:
+					break
+				while active_replay_action_idx < acts.size() and int(acts[active_replay_action_idx].get("tick", 0)) == sim.tick_counter:
+					SimReplayManager.apply_action(sim, acts[active_replay_action_idx])
+					active_replay_action_idx += 1
+				sim.tick()
+				sim.drain_presentation_log()
+		if replay_viewer != null:
+			replay_viewer.update_progress(sim.tick_counter, sim.current_round)
 		return
 		
 	for unit in sim.units:
@@ -1926,6 +2477,14 @@ func _physics_process(_delta: float) -> void:
 			previous_unit_s[unit.id] = unit.s
 	interpolation_alpha = 0.0
 			
+	# Detect round-end transition for daily play progress & Kibble breakdown toast
+	if _last_seen_round_in_progress and not sim.round_in_progress and not sim.match_lost:
+		if save_mgr != null and testing_lab == null:
+			SimDailyRewards.record_round_completed(save_mgr, int(Time.get_unix_time_from_system()))
+			save_mgr.save_profile()
+		_show_kibble_breakdown_toast(sim.current_round, sim.last_round_kibble_breakdown)
+	_last_seen_round_in_progress = sim.round_in_progress
+
 	# Check if round just finished and feats are pending
 	if not sim.round_in_progress and not feat_modal.visible:
 		_check_pending_feats()
@@ -1946,6 +2505,7 @@ func _physics_process(_delta: float) -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
+	_poll_gamepad_sticks(delta)
 	_pan_camera(delta)
 	var vp := get_viewport()
 	if vp != null:
@@ -1955,13 +2515,65 @@ func _process(delta: float) -> void:
 	interpolation_alpha = minf(1.0, interpolation_alpha + delta / maxf(0.001, get_physics_process_delta_time()))
 	if actor_drawer != null:
 		actor_drawer.advance(delta)
+	if world_drawer != null:
+		world_drawer.anim_time += delta
 	if combat_vfx != null:
 		combat_vfx.advance(delta)
 		if world_camera != null:
 			world_camera.offset = combat_vfx.shake_offset
+	if presentation_audio != null:
+		presentation_audio.tick(delta)
 	_drain_presentation_log()
+	if kibble_toast_timer > 0.0:
+		kibble_toast_timer = maxf(0.0, kibble_toast_timer - delta)
+		if kibble_toast_timer <= 0.0 and kibble_toast_lbl != null:
+			kibble_toast_lbl.visible = false
 	balcony_hint_time = maxf(0.0, balcony_hint_time - delta)
 	queue_redraw()
+
+func _update_boss_health_bar() -> void:
+	if boss_bar_panel == null or sim == null:
+		return
+	var active_boss = null
+	for u in sim.units:
+		if u.is_alive and u.is_rat:
+			if active_boss == null or u.max_body_hp > active_boss.max_body_hp:
+				active_boss = u
+	if active_boss == null:
+		if boss_bar_panel.visible and presentation_audio != null:
+			presentation_audio.return_music_from_boss()
+		boss_bar_panel.visible = false
+		return
+	boss_bar_panel.visible = true
+	var p_num := int(active_boss.boss_phase) + 1
+	var callout := (" — " + sim.boss_phase_callout) if not sim.boss_phase_callout.is_empty() else ""
+	boss_bar_lbl.text = "%s [Phase %d/3] %d / %d HP%s" % [
+		active_boss.unit_type.capitalize(), p_num, active_boss.body_hp, active_boss.max_body_hp, callout
+	]
+	boss_bar_progress.max_value = maxf(1.0, float(active_boss.max_body_hp))
+	boss_bar_progress.value = clampf(float(active_boss.body_hp), 0.0, float(active_boss.max_body_hp))
+
+func _show_kibble_breakdown_toast(round_num: int, bd: Dictionary) -> void:
+	if kibble_toast_lbl == null or bd.is_empty():
+		return
+	var parts: Array[String] = []
+	var pops := int(bd.get("pops", 0))
+	var rbonus := int(bd.get("round_bonus", 0))
+	var noleak := int(bd.get("no_leak_bonus", 0))
+	var interest := int(bd.get("interest", 0))
+	var bounty := int(bd.get("bounty", 0))
+	var income := int(bd.get("income_cats", 0))
+	if pops > 0: parts.append("+%d %s" % [pops, _t("ui.kibble_pops", "pops")])
+	if rbonus > 0: parts.append("+%d %s" % [rbonus, _t("ui.kibble_round", "round")])
+	if noleak > 0: parts.append("+%d %s" % [noleak, _t("ui.kibble_no_leak", "no-leak")])
+	if interest > 0: parts.append("+%d %s" % [interest, _t("ui.kibble_interest", "interest")])
+	if bounty > 0: parts.append("+%d %s" % [bounty, _t("ui.kibble_bounty", "bounty")])
+	if income > 0: parts.append("+%d %s" % [income, _t("ui.kibble_cats", "cats")])
+	if parts.is_empty():
+		return
+	kibble_toast_lbl.text = "%s %d: %s" % [_t("ui.round", "Round"), round_num, " • ".join(parts)]
+	kibble_toast_lbl.visible = true
+	kibble_toast_timer = 3.6
 
 func _drain_presentation_log() -> void:
 	for event in sim.drain_presentation_log():
@@ -2073,6 +2685,13 @@ func _resume_from_pause() -> void:
 	_update_ui()
 
 func _input(event: InputEvent) -> void:
+	if gamepad_input.note_input_event(event):
+		queue_redraw()
+	if event is InputEventJoypadButton and event.pressed:
+		if settings_modal != null and settings_modal.visible and settings_modal.is_listening_for_keybind():
+			return
+		_handle_gamepad_button(event)
+		return
 	if event is InputEventMouseMotion:
 		mouse_pos = _screen_to_world(event.position)
 		if world_camera != null and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0:
@@ -2097,13 +2716,20 @@ func _input(event: InputEvent) -> void:
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 			_handle_left_click(event.position)
-	elif event is InputEventKey and event.pressed:
-		if event.keycode == KEY_SPACE:
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if settings_modal != null and settings_modal.visible and settings_modal.is_listening_for_keybind():
+			return
+		if event.is_action_pressed("clowder_start_wave") or event.keycode == KEY_SPACE:
 			auto_start_timer = -1.0
 			_on_start_round_pressed()
 		elif event.keycode == KEY_P:
 			if coop_mode_active:
 				_toggle_coop_player()
+		elif event.keycode == KEY_T:
+			if coop_mode_active and sim != null:
+				var to_p := 2 if coop_current_player == 1 else 1
+				if sim.transfer_kibble(coop_current_player, to_p, 50):
+					_update_ui()
 		elif event.keycode == KEY_ESCAPE:
 			if brew_selecting_source != null or placing_cat_id != "" or selected_tower != null or selected_is_hero:
 				_cancel_placement_or_selection()
@@ -2111,24 +2737,37 @@ func _input(event: InputEvent) -> void:
 				_toggle_pause()
 		elif event.keycode == KEY_HOME:
 			_restore_balcony_view()
-		elif event.keycode == KEY_1:
+		elif event.is_action_pressed("clowder_speed_1"):
 			if feat_modal.visible:
 				_pick_feat_card(0)
 			else:
 				_set_speed(1)
-		elif event.keycode == KEY_2:
+		elif event.is_action_pressed("clowder_speed_2"):
 			if feat_modal.visible:
 				_pick_feat_card(1)
 			else:
 				_set_speed(2)
-		elif event.keycode == KEY_3:
+		elif event.is_action_pressed("clowder_speed_3"):
 			if feat_modal.visible:
 				_pick_feat_card(2)
 			else:
 				_set_speed(3)
-		elif event.keycode == KEY_Q:
+		elif event.is_action_pressed("clowder_cat_1"):
+			_on_dock_button_pressed("pip", false)
+		elif event.is_action_pressed("clowder_cat_2"):
+			_on_dock_button_pressed("nibs", false)
+		elif event.is_action_pressed("clowder_cat_3"):
+			_on_dock_button_pressed("pudding", false)
+		elif event.is_action_pressed("clowder_cat_4"):
+			_on_dock_button_pressed("biscuit", false)
+		elif event.is_action_pressed("clowder_upgrade"):
+			if selected_tower != null:
+				_upgrade_selected("A")
+		elif event.is_action_pressed("clowder_sell"):
+			_on_sell_selected()
+		elif event.is_action_pressed("clowder_hero_1"):
 			_trigger_hero_ability(1)
-		elif event.keycode == KEY_E:
+		elif event.is_action_pressed("clowder_hero_2"):
 			_trigger_hero_ability(2)
 
 func _handle_left_click(screen_pos: Vector2) -> void:
@@ -2193,7 +2832,10 @@ func _handle_left_click(screen_pos: Vector2) -> void:
 			if chk.get("valid", false):
 				var owner = coop_current_player if coop_mode_active else 1
 				var t = sim.place_tower(placing_cat_id, click_pos, owner)
+				if t != null: _advance_tutorial("place_cat")
 				if t != null:
+					if actor_drawer != null:
+						actor_drawer.trigger_tower_spring(t.instance_id)
 					if coach_step == 0:
 						coach_step = 1
 					coach_flash_hint = ""
@@ -2342,8 +2984,8 @@ func _update_inspector() -> void:
 		_update_upgrade_btn(path_b_btn, "path_b")
 		_update_upgrade_btn(path_c_btn, "path_c")
 		
-		var refund = int(floor(float(selected_tower.total_spent) * sim.economy.sell_refund_ratio))
-		sell_btn.text = "%s (+%d)" % [_t("ui.sell", "Sell"), refund]
+		var refund := sim.economy.get_sell_refund(selected_tower.total_spent)
+		sell_btn.text = "%s (+%d %s)" % [_t("ui.sell", "Sell"), refund, _t("ui.kibble", "Kibble")]
 		sell_btn.disabled = not sim.economy.allow_selling
 	elif selected_is_hero and sim.hero != null:
 		var h = sim.hero
@@ -2550,7 +3192,10 @@ func _crosspath_reason(path_key: String) -> String:
 func _upgrade_selected(path_key: String) -> void:
 	if selected_tower != null:
 		if sim.upgrade_tower(selected_tower, path_key):
-			combat_vfx.note({"type": "upgrade", "x": selected_tower.position.x, "y": selected_tower.position.y})
+			_advance_tutorial("upgrade_cat")
+			combat_vfx.note({"type": "upgrade", "tower_id": selected_tower.instance_id, "x": selected_tower.position.x, "y": selected_tower.position.y})
+			if actor_drawer != null:
+				actor_drawer.trigger_tower_spring(selected_tower.instance_id)
 			if coach_step == 2:
 				coach_step = 3
 				if save_mgr != null:
@@ -2564,6 +3209,7 @@ func _upgrade_selected(path_key: String) -> void:
 func _on_sell_selected() -> void:
 	if selected_tower != null:
 		sim.sell_tower(selected_tower)
+		_advance_tutorial("sell_cat")
 		if save_mgr != null:
 			var s: Dictionary = save_mgr.data.get("settings", {})
 			if not bool(s.get("coach_sell_seen", false)):
@@ -2662,6 +3308,7 @@ func _on_start_round_pressed() -> void:
 			_toggle_pause()
 			return
 		if sim.start_next_round():
+			_advance_tutorial("start_wave")
 			brew_selecting_source = null
 			coach_flash_hint = ""
 			if coach_step == 1:
@@ -2680,6 +3327,7 @@ func _mode_display_name(mode_val: int) -> String:
 	return "Sunny"
 
 func _update_ui() -> void:
+	_update_boss_health_bar()
 	if sim == null:
 		return
 	_update_profile_badge()
@@ -2806,12 +3454,12 @@ func _update_wave_strip() -> void:
 			chip.tooltip_text = "%s ×%d%s" % [kind, count, tag_str]
 			wave_chips_box.add_child(chip)
 		
-		if coat_key == "iron" and not threats.has("Iron: Claw immune"):
-			threats.append("Iron: Claw immune")
-		elif coat_key == "soot" and not threats.has("Soot: Blast immune"):
-			threats.append("Soot: Blast immune")
-		elif coat_key == "ink" and not threats.has("Ink: Magic immune"):
-			threats.append("Ink: Magic immune")
+		if coat_key == "iron" and not threats.has("Iron incoming: Claw won't work"):
+			threats.append("Iron incoming: Claw won't work")
+		elif coat_key == "soot" and not threats.has("Soot incoming: Blast won't work"):
+			threats.append("Soot incoming: Blast won't work")
+		elif coat_key == "ink" and not threats.has("Ink incoming: Magic won't work"):
+			threats.append("Ink incoming: Magic won't work")
 		elif coat_key == "frost" and not threats.has("Frost: Freeze/Chill immune"):
 			threats.append("Frost: Freeze/Chill immune")
 		elif coat_key == "porcelain" and not threats.has("Porcelain: Multi-layer shell"):
@@ -2821,8 +3469,9 @@ func _update_wave_strip() -> void:
 		elif rat_key != "" and not threats.has("Rat: High HP boss"):
 			threats.append("%s Rat: High HP boss" % rat_key.capitalize())
 			
-	if has_shadow and not threats.has("Shadow: Needs Night Eye"):
-		threats.append("Shadow: Needs Night Eye")
+	var sh_warn := _t("ui.warn_shadow", "Shadow incoming: bring Reveal")
+	if has_shadow and not threats.has(sh_warn):
+		threats.append(sh_warn)
 	if has_plated and not threats.has("Plated: Armor shell"):
 		threats.append("Plated: Armor shell")
 		
@@ -2857,6 +3506,16 @@ func _draw() -> void:
 	if combat_vfx != null:
 		combat_vfx.draw(self)
 	_draw_placement_preview()
+	_draw_gamepad_overlay()
+	if placing_cat_id != "" and not is_placing_hero:
+		var syn_links := SimSynergies.get_placement_synergy_links(placing_cat_id, mouse_pos, sim.towers, 140.0)
+		for lnk in syn_links:
+			var t_other = lnk["tower"]
+			var col: Color = lnk["color"]
+			draw_dashed_line(mouse_pos, t_other.position, Color(col.r, col.g, col.b, 0.85), 2.5, 6.0)
+			draw_arc(t_other.position, t_other.footprint_radius + 6.0, 0.0, TAU, 24, col, 2.0)
+			var mid: Vector2 = (mouse_pos + t_other.position) * 0.5
+			draw_string(ThemeDB.fallback_font, mid + Vector2(-40, -6), str(lnk["synergy_name"]), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, col)
 
 func _draw_lab_overlays() -> void:
 	var colors := {
@@ -3192,3 +3851,134 @@ func _load_json(path: String) -> Dictionary:
 	if json.parse(text) == OK:
 		return json.data
 	return {}
+
+func _exit_tree() -> void:
+	if presentation_audio != null:
+		presentation_audio.cleanup()
+
+func _poll_gamepad_sticks(delta: float) -> void:
+	if gamepad_input.last_device != "gamepad":
+		return
+	var joy_id := gamepad_input.active_joy_device
+	var lx := Input.get_joy_axis(joy_id, JOY_AXIS_LEFT_X)
+	var ly := Input.get_joy_axis(joy_id, JOY_AXIS_LEFT_Y)
+	var stick := Vector2(lx, ly)
+	if gamepad_input.radial_open:
+		var chosen := gamepad_input.select_radial_from_stick(stick)
+		if chosen != "":
+			queue_redraw()
+	elif stick.length() >= 0.18:
+		gamepad_input.move_analog(stick, delta)
+		mouse_pos = gamepad_input.cursor_pos
+		queue_redraw()
+	if coop_mode_active:
+		var p2_joy := 1 if Input.get_connected_joypads().size() > 1 else -1
+		if p2_joy >= 0:
+			var p2_stick := Vector2(Input.get_joy_axis(p2_joy, JOY_AXIS_LEFT_X), Input.get_joy_axis(p2_joy, JOY_AXIS_LEFT_Y))
+			if p2_stick.length() >= 0.18:
+				gamepad_p2_cursor.move_analog(p2_stick, delta)
+				queue_redraw()
+
+func _handle_gamepad_button(event: InputEventJoypadButton) -> void:
+	var is_p2 := coop_mode_active and event.device != gamepad_input.active_joy_device
+	if is_p2:
+		coop_current_player = 2
+		mouse_pos = gamepad_p2_cursor.cursor_pos
+	elif coop_mode_active:
+		coop_current_player = 1
+		mouse_pos = gamepad_input.cursor_pos
+	else:
+		mouse_pos = gamepad_input.cursor_pos
+	if _any_modal_open():
+		if event.is_action_pressed("clowder_gp_cancel"):
+			_cancel_placement_or_selection()
+		return
+	if event.is_action_pressed("clowder_gp_radial"):
+		if gamepad_input.radial_open:
+			var picked := gamepad_input.close_radial()
+			if picked != "":
+				_on_dock_button_pressed(picked, false)
+		else:
+			var cats: Array[String] = ["pip", "nibs", "pudding", "biscuit", "sable", "nim", "goldie", "miso"]
+			gamepad_input.open_radial(cats, placing_cat_id)
+		queue_redraw()
+	elif event.is_action_pressed("clowder_gp_prev_cat"):
+		var prev_c := gamepad_input.cycle_cat(-1)
+		if prev_c != "":
+			_on_dock_button_pressed(prev_c, false)
+	elif event.is_action_pressed("clowder_gp_next_cat"):
+		var next_c := gamepad_input.cycle_cat(1)
+		if next_c != "":
+			_on_dock_button_pressed(next_c, false)
+	elif event.is_action_pressed("clowder_gp_confirm"):
+		if gamepad_input.radial_open:
+			var picked := gamepad_input.close_radial()
+			if picked != "":
+				_on_dock_button_pressed(picked, false)
+		else:
+			var cur := gamepad_p2_cursor if is_p2 else gamepad_input
+			cur.snap_to_grid()
+			mouse_pos = cur.cursor_pos
+			_handle_left_click(cur.cursor_pos)
+	elif event.is_action_pressed("clowder_gp_cancel"):
+		if gamepad_input.radial_open:
+			gamepad_input.close_radial()
+			queue_redraw()
+		else:
+			_cancel_placement_or_selection()
+	elif event.is_action_pressed("clowder_gp_upgrade"):
+		if selected_tower != null:
+			_upgrade_selected("A")
+	elif event.is_action_pressed("clowder_gp_sell"):
+		_on_sell_selected()
+	elif event.is_action_pressed("clowder_gp_target"):
+		if selected_tower != null:
+			_on_cycle_target_priority()
+	elif event.is_action_pressed("clowder_gp_start_wave"):
+		auto_start_timer = -1.0
+		_on_start_round_pressed()
+	elif event.is_action_pressed("clowder_gp_speed"):
+		var next_spd := 1 if game_speed >= 3 else (game_speed + 1)
+		_set_speed(next_spd)
+	elif event.is_action_pressed("clowder_gp_hero_1"):
+		_trigger_hero_ability(1)
+	elif event.is_action_pressed("clowder_gp_hero_2"):
+		_trigger_hero_ability(2)
+	elif event.is_action_pressed("clowder_gp_trick"):
+		if sim != null and not selected_loadout_tricks.is_empty():
+			_on_trick_button_pressed(str(selected_loadout_tricks[0]))
+	elif event.is_action_pressed("clowder_gp_pause"):
+		_toggle_pause()
+
+func _any_modal_open() -> bool:
+	for m in [title_menu, map_select_modal, loadout_modal, pause_modal, settings_modal, shop_modal, results_modal, coop_modal, leaderboard_modal, almanac_modal, insights_modal]:
+		if m != null and m.visible:
+			return true
+	return false
+
+func _draw_gamepad_overlay() -> void:
+	if gamepad_input == null:
+		return
+	var lay := gamepad_input.effective_layout()
+	var s: Dictionary = save_mgr.data.get("settings", {}) if save_mgr != null else {}
+	var kb: Dictionary = s.get("keybindings", {})
+	var gp: Dictionary = s.get("gamepad_bindings", {})
+	if gamepad_input.last_device == "gamepad":
+		gamepad_input.draw_cursor_and_radial(self, Color(0.2, 0.85, 0.95), "P1")
+		if coop_mode_active:
+			gamepad_p2_cursor.draw_cursor_and_radial(self, Color(1.0, 0.55, 0.15), "P2")
+	# Dynamic bottom-left prompt strip switching between keyboard & gamepad glyphs
+	if not _any_modal_open():
+		var is_gp := gamepad_input.last_device == "gamepad"
+		var prompts := [
+			[PresentationGamepadInput.prompt_for_action("clowder_gp_start_wave", gamepad_input.last_device, lay, kb, gp), "Wave"],
+			[PresentationGamepadInput.prompt_for_action("clowder_gp_upgrade", gamepad_input.last_device, lay, kb, gp), "Upgrade"],
+			[PresentationGamepadInput.prompt_for_action("clowder_gp_sell", gamepad_input.last_device, lay, kb, gp), "Sell"],
+			[PresentationGamepadInput.prompt_for_action("clowder_gp_target", gamepad_input.last_device, lay, kb, gp), "Target"]
+		]
+		var px := 16.0
+		var py := 608.0
+		for pair in prompts:
+			var lbl := "%s %s" % [pair[0], pair[1]]
+			PresentationGamepadInput.draw_prompt_badge(self, Vector2(px, py), lbl, JOY_BUTTON_A if is_gp else -1, lay)
+			px += maxf(68.0, float(lbl.length()) * 7.8 + 18.0)

@@ -2,13 +2,24 @@ class_name CombatVfx
 extends RefCounted
 
 const MAX_EFFECTS := 128
+const MAX_DEBRIS := 96
+const MAX_FLOATING_TEXTS := 24
+const FLOAT_MERGE_RADIUS_SQ := 1296.0 # 36px
 var effects: Array[Dictionary] = []
 var debris: Array[Dictionary] = []
+var floating_texts: Array[Dictionary] = []
+var _effect_pool: Array[Dictionary] = []
+var _debris_pool: Array[Dictionary] = []
+var _floating_text_pool: Array[Dictionary] = []
+var pool_reuses: int = 0
 var reduced: bool = false
 var shake_mode: int = 1 # 0 off, 1 low, 2 full
 var leak_flash: float = 0.0
 var shake_trauma: float = 0.0
 var shake_offset: Vector2 = Vector2.ZERO
+const MAX_KIBBLE_FLIGHTS := 24
+var kibble_flights: Array[Dictionary] = []
+var kibble_hud_target: Vector2 = Vector2(190.0, 28.0)
 
 func note(event: Dictionary) -> void:
 	var kind := str(event.get("type", ""))
@@ -30,14 +41,24 @@ func note(event: Dictionary) -> void:
 
 	var pos := Vector2(float(event.get("x", 0.0)), float(event.get("y", 0.0)))
 
+	if kind == "kibble":
+		_spawn_floating_text(pos, "kibble", int(event.get("amount", 1)), "", Color("f5ce58"))
+		if not reduced:
+			_spawn_kibble_flight(pos, int(event.get("amount", 1)))
+		return
+	if kind == "status":
+		_spawn_floating_text(pos, "status", 0, str(event.get("status", "")).capitalize(), Color("b9edff"))
+		return
 	if kind == "pop":
 		var coat := str(event.get("coat", "")).to_lower()
 		var unit_type := str(event.get("unit_type", "")).to_lower()
 		var is_rat := bool(event.get("is_rat", false)) or unit_type in ["burrow", "bristle", "monarch", "dusk", "matriarch"]
 		_spawn_pop_debris(pos, coat, unit_type, is_rat)
 
-	if kind in ["pop", "blocked", "hit", "kibble", "status", "ability", "upgrade", "child", "explosion", "acid_splash", "acid_pool", "brew", "frost_pulse", "slash", "hero_telegraph"]:
-		var effect := event.duplicate(true)
+	if kind in ["pop", "blocked", "hit", "ability", "upgrade", "child", "explosion", "acid_splash", "acid_pool", "brew", "frost_pulse", "slash", "hero_telegraph"]:
+		var effect: Dictionary = _acquire_dict(_effect_pool)
+		for k in event.keys():
+			effect[k] = event[k]
 		effect["age"] = 0.0
 		var life := 0.45
 		match kind:
@@ -65,7 +86,53 @@ func _add_shake(amount: float) -> void:
 	var mult := 0.45 if shake_mode == 1 else 1.0
 	shake_trauma = minf(1.0, shake_trauma + amount * mult)
 
+func _acquire_dict(pool: Array[Dictionary]) -> Dictionary:
+	if not pool.is_empty():
+		var d: Dictionary = pool.pop_back()
+		d.clear()
+		pool_reuses += 1
+		return d
+	return {}
+
+func _release_dict(pool: Array[Dictionary], d: Dictionary, cap: int) -> void:
+	if pool.size() < cap:
+		d.clear()
+		pool.append(d)
+
+func _spawn_floating_text(pos: Vector2, kind: String, amount: int, label: String, col: Color) -> void:
+	# Merge nearby same-kind numeric floaters (e.g., kibble pops during big waves)
+	if kind == "kibble" and amount > 0:
+		for ft in floating_texts:
+			if str(ft.get("kind", "")) == "kibble" and float(ft.get("age", 9.0)) < 0.25:
+				var fpos: Vector2 = ft.get("pos", Vector2.ZERO)
+				if fpos.distance_squared_to(pos) <= FLOAT_MERGE_RADIUS_SQ:
+					ft["amount"] = int(ft.get("amount", 0)) + amount
+					ft["text"] = "+%d" % int(ft["amount"])
+					ft["age"] = minf(float(ft["age"]), 0.08)
+					return
+	if floating_texts.size() >= MAX_FLOATING_TEXTS:
+		if kind == "kibble":
+			# Merge into newest kibble floater when capped
+			for i in range(floating_texts.size() - 1, -1, -1):
+				if str(floating_texts[i].get("kind", "")) == "kibble":
+					floating_texts[i]["amount"] = int(floating_texts[i].get("amount", 0)) + amount
+					floating_texts[i]["text"] = "+%d" % int(floating_texts[i]["amount"])
+					return
+		var dropped: Dictionary = floating_texts.pop_front()
+		_release_dict(_floating_text_pool, dropped, 48)
+	var entry := _acquire_dict(_floating_text_pool)
+	entry["kind"] = kind
+	entry["pos"] = pos
+	entry["amount"] = amount
+	entry["text"] = ("+%d" % amount) if kind == "kibble" else label
+	entry["color"] = col
+	entry["age"] = 0.0
+	entry["life"] = 0.30 if reduced else 0.44
+	floating_texts.append(entry)
+
 func _spawn_pop_debris(pos: Vector2, coat: String, unit_type: String, is_rat: bool) -> void:
+	if debris.size() >= MAX_DEBRIS:
+		return
 	# Rats equipment flying off
 	if is_rat or unit_type in ["burrow", "bristle", "monarch", "dusk", "matriarch"]:
 		match unit_type:
@@ -199,7 +266,36 @@ func _spawn_pop_debris(pos: Vector2, coat: String, unit_type: String, is_rat: bo
 					"life": 0.32, "max_life": 0.32
 				})
 
+func _spawn_kibble_flight(pos: Vector2, amount: int) -> void:
+	if amount <= 0:
+		return
+	# Merge into an active nearby flight during heavy waves
+	if kibble_flights.size() >= MAX_KIBBLE_FLIGHTS:
+		var last := kibble_flights[kibble_flights.size() - 1]
+		last["amount"] = int(last.get("amount", 1)) + amount
+		return
+	kibble_flights.append({
+		"start": pos,
+		"pos": pos,
+		"target": kibble_hud_target,
+		"age": 0.0,
+		"life": 0.55,
+		"amount": amount
+	})
+
 func advance(delta: float) -> void:
+	var kf_next: Array[Dictionary] = []
+	for kf in kibble_flights:
+		kf["age"] = float(kf["age"]) + delta
+		var t := clampf(float(kf["age"]) / maxf(0.05, float(kf["life"])), 0.0, 1.0)
+		var ease_t := t * t * (3.0 - 2.0 * t)
+		var start_p: Vector2 = kf["start"]
+		var end_p: Vector2 = kf["target"]
+		var arc := Vector2(0, -sin(t * PI) * 42.0)
+		kf["pos"] = start_p.lerp(end_p, ease_t) + arc
+		if t < 1.0:
+			kf_next.append(kf)
+	kibble_flights = kf_next
 	leak_flash = maxf(0.0, leak_flash - delta)
 	if shake_mode <= 0 or shake_trauma <= 0.0:
 		shake_trauma = 0.0
@@ -213,7 +309,18 @@ func advance(delta: float) -> void:
 		effect.age += delta
 		if effect.age < effect.life:
 			live_fx.append(effect)
+		else:
+			_release_dict(_effect_pool, effect, MAX_EFFECTS)
 	effects = live_fx
+
+	var live_ft: Array[Dictionary] = []
+	for ft in floating_texts:
+		ft["age"] = float(ft["age"]) + delta
+		if float(ft["age"]) < float(ft["life"]):
+			live_ft.append(ft)
+		else:
+			_release_dict(_floating_text_pool, ft, 48)
+	floating_texts = live_ft
 
 	var live_deb: Array[Dictionary] = []
 	for deb in debris:
@@ -223,9 +330,14 @@ func advance(delta: float) -> void:
 		deb.life -= delta
 		if deb.life > 0.0:
 			live_deb.append(deb)
+		else:
+			_release_dict(_debris_pool, deb, MAX_DEBRIS)
 	debris = live_deb
 
 func draw(canvas: CanvasItem) -> void:
+	for ft in floating_texts:
+		var ft_t := float(ft["age"]) / maxf(0.01, float(ft["life"]))
+		_draw_floater(canvas, ft["pos"], str(ft["text"]), ft["color"], ft_t)
 	for effect in effects:
 		var pos := Vector2(float(effect.get("x", 0.0)), float(effect.get("y", 0.0)))
 		var t := float(effect.age) / maxf(0.01, float(effect.life))
@@ -286,6 +398,15 @@ func draw(canvas: CanvasItem) -> void:
 			"rainbow_prism":
 				canvas.draw_polygon([Vector2(-4, 5), Vector2(0, -6), Vector2(4, 5)], [Color(0.85, 0.60, 0.92, alpha)])
 		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	for kf in kibble_flights:
+		var kp: Vector2 = kf["pos"]
+		var kt := clampf(float(kf["age"]) / maxf(0.05, float(kf["life"])), 0.0, 1.0)
+		var ka := 1.0 - kt * 0.35
+		canvas.draw_circle(kp, 5.2, Color(0.98, 0.80, 0.24, ka))
+		canvas.draw_arc(kp, 5.2, 0.0, TAU, 12, Color(0.55, 0.34, 0.08, ka), 1.4)
+		if int(kf.get("amount", 1)) >= 10:
+			canvas.draw_string(ThemeDB.fallback_font, kp + Vector2(6, 4), "+%d" % int(kf["amount"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.94, 0.55, ka))
 
 	if leak_flash > 0.0:
 		var border_alpha := leak_flash * (0.28 if reduced else 0.45)

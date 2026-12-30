@@ -82,3 +82,23 @@ Tricks are equippable tactical abilities unlocked permanently with Fishcoin. Pla
 - **Weekly Puzzle**: A handcrafted tactical puzzle with fixed loadout (restricted cat roster, locked hero, tricks disabled). First clear awards +80 Fishcoin and that week's featured shop cosmetic for free.
 - **Zero FOMO**: All weekly puzzle cosmetics enter the normal shop catalog at standard prices four weeks later.
 
+---
+
+## Royal Boutique & Wearable Cosmetics Overhaul
+
+- **Wearable Cosmetics (`presentation/cosmetic_overlay.gd`, `sim/save_manager.gd`)**:
+  - Profile stores `equipped_cosmetics` per-cat (`hat`, `collar`, `skin`, `base`) and globally (`trail`, `frame`, `map_theme`, `flair`, `title`).
+  - `shop_modal.gd` provides live animated preview and Equip / Equipped / Unequip buttons; `actor_draw.gd` and `world_draw.gd` render equipped overlays in-match.
+- **Royal Boutique (`content/prestige_shop.json`)**:
+  - Direct Golden Bones purchases only (zero loot boxes, 100% stat-neutral): Hats (8–12), Mythic Skins (25–40), Map Themes (40–50: Winter Rooftops, Night Lanterns, Royal Garden), Bases/Pedestals (12–18), Projectile Trails (15), UI Frames (20), Victory Flairs (10–12), and Seasonal Sets (Winter Solstice, Lantern Festival, Royal Bloom).
+- **Loadout Tricks**: All 8 Tricks from `content/tricks.json` are dynamically wired into `presentation/loadout_modal.gd`, gated by ownership and account level.
+
+---
+
+## Round 2 Royal Boutique Pacing & Pricing
+
+- **Golden Bones Weekly Streak:** `[1, 1, 2, 1, 2, 2, 5]` = **14 Golden Bones / week** (28 in 14 days).
+- **2-Week First Mythic Skin Target (Gate 16):** With 14 days of daily streaks (28) plus casual normal clears (~4) = **32 Golden Bones**, a player unlocks their first mythic skin (25–30 Golden Bones) in **~11–14 days**. Active players adding daily and weekly challenges (+10–13 bones) reach 35-bone mythic skins in ~12 days.
+- **Hats (8–12 Golden Bones):** Affordable within Week 1 (days 5–6).
+- **Map Themes:** Tuned to **40 / 44 / 48 Golden Bones** (Winter Rooftops 40, Night Lanterns 45 → 44, Royal Garden 50 → 48) for ~3-week prestige goals.
+- **All items remain 100% stat-neutral cosmetics** with zero loot boxes or real-money purchases.

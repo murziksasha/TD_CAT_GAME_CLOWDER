@@ -3,6 +3,7 @@ extends Control
 
 const MenuMotion = preload("res://presentation/menu_motion.gd")
 const WoodTheme = preload("res://presentation/wood_theme.gd")
+const SimCustomMapIO = preload("res://sim/custom_map_io.gd")
 
 signal closed
 
@@ -620,3 +621,25 @@ func _publish() -> void:
 	else:
 		status_lbl.text = text
 		status_lbl.add_theme_color_override("font_color", Color(0.7, 0.9, 0.55))
+
+func export_share_code_to_clipboard() -> String:
+	var payload := _payload()
+	var map_d: Dictionary = payload.get("map", {})
+	var res := SimCustomMapIO.export_to_share_code(map_d)
+	if bool(res.get("ok", false)):
+		DisplayServer.clipboard_set(str(res["code"]))
+		if status_lbl != null:
+			status_lbl.text = "Copied CLOWDERMAP1 share code to clipboard!"
+		return str(res["code"])
+	if status_lbl != null:
+		status_lbl.text = "Export failed: %s" % str(res.get("reason", "INVALID"))
+	return ""
+
+func save_as_clowdermap() -> Dictionary:
+	var payload := _payload()
+	var map_d: Dictionary = payload.get("map", {})
+	var io := SimCustomMapIO.new()
+	var res := io.save_custom_map(map_d)
+	if status_lbl != null:
+		status_lbl.text = "Saved .clowdermap to Custom Maps!" if bool(res.get("ok", false)) else ("Save failed: %s" % str(res.get("reason", "INVALID")))
+	return res
