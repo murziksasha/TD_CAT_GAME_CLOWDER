@@ -1,0 +1,463 @@
+{
+  "version": 1,
+  "chapters": [
+    {
+      "id": "chapter_1",
+      "number": 1,
+      "ward": "alley",
+      "title_key": "story.ch1.title",
+      "title_fallback": "Chapter 1: Sunlit Alleys",
+      "subtitle_key": "story.ch1.subtitle",
+      "subtitle_fallback": "Morning kibble goes missing along the cobblestones.",
+      "intro_map": "sunny_gutter",
+      "boss_map": "puddle_court",
+      "unlock_cat": "",
+      "unlock_hero": "",
+      "scenes": [
+        {
+          "id": "ch1_pre",
+          "trigger": "pre_chapter",
+          "map_id": "sunny_gutter",
+          "title_key": "story.ch1_pre.title",
+          "title_fallback": "The Empty Bowl",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.pip",
+              "speaker_fallback": "Pip",
+              "portrait_id": "pip",
+              "portrait_kind": "cat",
+              "text_key": "story.ch1_pre.l1",
+              "text_fallback": "Sound the bell! Somebody chewed straight through the pantry latch and rolled half our kibble down Sunny Gutter!"
+            },
+            {
+              "speaker_key": "story.speaker.mittens",
+              "speaker_fallback": "Mittens",
+              "portrait_id": "mittens",
+              "portrait_kind": "cat",
+              "text_key": "story.ch1_pre.l2",
+              "text_fallback": "Easy, Pip. Untangle your whiskers. Rust mice never march in neat columns unless someone big is calling the tune."
+            },
+            {
+              "speaker_key": "story.speaker.biscuit",
+              "speaker_fallback": "Biscuit",
+              "portrait_id": "biscuit",
+              "portrait_kind": "cat",
+              "text_key": "story.ch1_pre.l3",
+              "text_fallback": "Good thing I packed my tin-can mortar! Point me at the lane and watch the crumbs fly."
+            }
+          ]
+        },
+        {
+          "id": "ch1_boss",
+          "trigger": "pre_boss",
+          "map_id": "puddle_court",
+          "title_key": "story.ch1_boss.title",
+          "title_fallback": "Bristle at the Court",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.bristle",
+              "speaker_fallback": "Bristle Rat",
+              "portrait_id": "bristle",
+              "portrait_kind": "rat",
+              "text_key": "story.ch1_boss.l1",
+              "text_fallback": "Out of the way, housecats! The Matriarch promised us every fishcake in Puddle Court!"
+            },
+            {
+              "speaker_key": "story.speaker.mittens",
+              "speaker_fallback": "Mittens",
+              "portrait_id": "mittens",
+              "portrait_kind": "cat",
+              "text_key": "story.ch1_boss.l2",
+              "text_fallback": "The Matriarch? So the old rumor is true. Hold the puddles, clowder — nobody bullies our courtyard!"
+            }
+          ]
+        },
+        {
+          "id": "ch1_post",
+          "trigger": "post_chapter",
+          "map_id": "puddle_court",
+          "title_key": "story.ch1_post.title",
+          "title_fallback": "Crumbs Toward the Market",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.pip",
+              "speaker_fallback": "Pip",
+              "portrait_id": "pip",
+              "portrait_kind": "cat",
+              "text_key": "story.ch1_post.l1",
+              "text_fallback": "Hah! Bristle bolted so fast he left his lunchbox behind — and look, a trail of cinnamon seeds leading to the Market Quarter!"
+            },
+            {
+              "speaker_key": "story.speaker.mittens",
+              "speaker_fallback": "Mittens",
+              "portrait_id": "mittens",
+              "portrait_kind": "cat",
+              "text_key": "story.ch1_post.l2",
+              "text_fallback": "Pack your yarn spools, everyone. Duchess is going to need extra paws before sundown."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chapter_2",
+      "number": 2,
+      "ward": "night_market",
+      "title_key": "story.ch2.title",
+      "title_fallback": "Chapter 2: Market Quarter",
+      "subtitle_key": "story.ch2.subtitle",
+      "subtitle_fallback": "Lantern stalls, spice carts, and tunneling rats.",
+      "intro_map": "moth_market",
+      "boss_map": "grand_bazaar",
+      "unlock_cat": "cinder",
+      "unlock_hero": "",
+      "scenes": [
+        {
+          "id": "ch2_pre",
+          "trigger": "pre_chapter",
+          "map_id": "moth_market",
+          "title_key": "story.ch2_pre.title",
+          "title_fallback": "Spices Under Lanterns",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.duchess",
+              "speaker_fallback": "Duchess",
+              "portrait_id": "duchess",
+              "portrait_kind": "cat",
+              "text_key": "story.ch2_pre.l1",
+              "text_fallback": "Welcome to the Market Quarter, dears. Soot and iron mice have been nibbling the awning ropes all evening."
+            },
+            {
+              "speaker_key": "story.speaker.goldie",
+              "speaker_fallback": "Goldie",
+              "portrait_id": "goldie",
+              "portrait_kind": "cat",
+              "text_key": "story.ch2_pre.l2",
+              "text_fallback": "And my ledger does not tolerate unscheduled inventory shrinkage! Keep the stalls standing and the kibble flowing."
+            }
+          ]
+        },
+        {
+          "id": "ch2_boss",
+          "trigger": "pre_boss",
+          "map_id": "grand_bazaar",
+          "title_key": "story.ch2_boss.title",
+          "title_fallback": "Rumble Beneath the Bazaar",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.burrow",
+              "speaker_fallback": "Burrow Rat",
+              "portrait_id": "burrow",
+              "portrait_kind": "rat",
+              "text_key": "story.ch2_boss.l1",
+              "text_fallback": "Why pay market prices when you can tunnel right under the fishmonger's counter? Heh-heh!"
+            },
+            {
+              "speaker_key": "story.speaker.duchess",
+              "speaker_fallback": "Duchess",
+              "portrait_id": "duchess",
+              "portrait_kind": "cat",
+              "text_key": "story.ch2_boss.l2",
+              "text_fallback": "How terribly rude. Let us warm up the cobblestones and remind him where the exit is."
+            }
+          ]
+        },
+        {
+          "id": "ch2_post",
+          "trigger": "post_chapter",
+          "map_id": "grand_bazaar",
+          "title_key": "story.ch2_post.title",
+          "title_fallback": "A Spark From the Ovens",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.cinder",
+              "speaker_fallback": "Cinder",
+              "portrait_id": "cinder",
+              "portrait_kind": "cat",
+              "text_key": "story.ch2_post.l1",
+              "text_fallback": "Those tunnels nearly toppled my chestnut roaster! Mind if I bring my ember lanterns along? Next stop smells like salt air."
+            },
+            {
+              "speaker_key": "story.speaker.duchess",
+              "speaker_fallback": "Duchess",
+              "portrait_id": "duchess",
+              "portrait_kind": "cat",
+              "text_key": "story.ch2_post.l2",
+              "text_fallback": "Welcome to the clowder, Cinder! To the Harbor Docks — Baron Salt is signaling from the pier."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chapter_3",
+      "number": 3,
+      "ward": "harbor",
+      "title_key": "story.ch3.title",
+      "title_fallback": "Chapter 3: Harbor Docks",
+      "subtitle_key": "story.ch3.subtitle",
+      "subtitle_fallback": "High tides, salty spray, and stowaway raiders.",
+      "intro_map": "harbor_docks_tide",
+      "boss_map": "harbor_docks_tide",
+      "unlock_cat": "",
+      "unlock_hero": "clover",
+      "scenes": [
+        {
+          "id": "ch3_pre",
+          "trigger": "pre_chapter",
+          "map_id": "harbor_docks_tide",
+          "title_key": "story.ch3_pre.title",
+          "title_fallback": "Tide on the Pier",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.baron",
+              "speaker_fallback": "Baron Salt",
+              "portrait_id": "baron",
+              "portrait_kind": "cat",
+              "text_key": "story.ch3_pre.l1",
+              "text_fallback": "Ahoy, alley-lubbers! Frost and ink mice are riding the driftwood straight into our fish crates!"
+            },
+            {
+              "speaker_key": "story.speaker.marlow",
+              "speaker_fallback": "Marlow",
+              "portrait_id": "marlow",
+              "portrait_kind": "cat",
+              "text_key": "story.ch3_pre.l2",
+              "text_fallback": "Watch the tide line — when the water rises, dry-pawed cats will need higher planks. I've got the harbor covered."
+            }
+          ]
+        },
+        {
+          "id": "ch3_boss",
+          "trigger": "pre_boss",
+          "map_id": "harbor_docks_tide",
+          "title_key": "story.ch3_boss.title",
+          "title_fallback": "Captain of the Driftwood",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.dusk",
+              "speaker_fallback": "Dusk Rat",
+              "portrait_id": "dusk",
+              "portrait_kind": "rat",
+              "text_key": "story.ch3_boss.l1",
+              "text_fallback": "The fog belongs to the Warren tonight! Drop the gangplank and hand over the mackerel!"
+            },
+            {
+              "speaker_key": "story.speaker.baron",
+              "speaker_fallback": "Baron Salt",
+              "portrait_id": "baron",
+              "portrait_kind": "cat",
+              "text_key": "story.ch3_boss.l2",
+              "text_fallback": "Over my barnacled tricorne! Load the broadside and send him swimming back to the drains!"
+            }
+          ]
+        },
+        {
+          "id": "ch3_post",
+          "trigger": "post_chapter",
+          "map_id": "harbor_docks_tide",
+          "title_key": "story.ch3_post.title",
+          "title_fallback": "Lanterns Up the Drainpipes",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.clover",
+              "speaker_fallback": "Captain Clover",
+              "portrait_id": "clover",
+              "portrait_kind": "cat",
+              "text_key": "story.ch3_post.l1",
+              "text_fallback": "Fine volley, Baron! I'm Clover, Lantern Scout. The Matriarch's couriers climbed the icy drainpipes toward the Rooftop Spires."
+            },
+            {
+              "speaker_key": "story.speaker.baron",
+              "speaker_fallback": "Baron Salt",
+              "portrait_id": "baron",
+              "portrait_kind": "cat",
+              "text_key": "story.ch3_post.l2",
+              "text_fallback": "A scout with botanical flasks? Just what we need. Take the lead, Captain Clover!"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chapter_4",
+      "number": 4,
+      "ward": "rooftops",
+      "title_key": "story.ch4.title",
+      "title_fallback": "Chapter 4: Rooftop Spires",
+      "subtitle_key": "story.ch4.subtitle",
+      "subtitle_fallback": "Snowy tiles, chimney drafts, and moonlit mischief.",
+      "intro_map": "winter_rooftops",
+      "boss_map": "rooftop_crossing",
+      "unlock_cat": "vesper",
+      "unlock_hero": "",
+      "scenes": [
+        {
+          "id": "ch4_pre",
+          "trigger": "pre_chapter",
+          "map_id": "winter_rooftops",
+          "title_key": "story.ch4_pre.title",
+          "title_fallback": "Frost on the Eaves",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.sable",
+              "speaker_fallback": "Sable",
+              "portrait_id": "sable",
+              "portrait_kind": "cat",
+              "text_key": "story.ch4_pre.l1",
+              "text_fallback": "Clear sightlines from the ridge tiles. Porcelain and prism mice think the moonlight hides them — it doesn't."
+            },
+            {
+              "speaker_key": "story.speaker.nim",
+              "speaker_fallback": "Nim",
+              "portrait_id": "nim",
+              "portrait_kind": "cat",
+              "text_key": "story.ch4_pre.l2",
+              "text_fallback": "Keep your scarves tucked! The wind carries strange chimes from the observatory dome."
+            }
+          ]
+        },
+        {
+          "id": "ch4_boss",
+          "trigger": "pre_boss",
+          "map_id": "rooftop_crossing",
+          "title_key": "story.ch4_boss.title",
+          "title_fallback": "Crown of the Weathervane",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.monarch",
+              "speaker_fallback": "Monarch Rat",
+              "portrait_id": "monarch",
+              "portrait_kind": "rat",
+              "text_key": "story.ch4_boss.l1",
+              "text_fallback": "Bow before the High Spire! From here we see every saucer of cream in the city!"
+            },
+            {
+              "speaker_key": "story.speaker.sable",
+              "speaker_fallback": "Sable",
+              "portrait_id": "sable",
+              "portrait_kind": "cat",
+              "text_key": "story.ch4_boss.l2",
+              "text_fallback": "Nice crown. Hold very still — you're standing right in my crosshairs."
+            }
+          ]
+        },
+        {
+          "id": "ch4_post",
+          "trigger": "post_chapter",
+          "map_id": "rooftop_crossing",
+          "title_key": "story.ch4_post.title",
+          "title_fallback": "Starlight Joins the Watch",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.vesper",
+              "speaker_fallback": "Vesper",
+              "portrait_id": "vesper",
+              "portrait_kind": "cat",
+              "text_key": "story.ch4_post.l1",
+              "text_fallback": "The stars whispered that your clowder needed Void-sight. No coat — iron, soot, or ink — can hide from starlight."
+            },
+            {
+              "speaker_key": "story.speaker.nim",
+              "speaker_fallback": "Nim",
+              "portrait_id": "nim",
+              "portrait_kind": "cat",
+              "text_key": "story.ch4_post.l2",
+              "text_fallback": "Glad you're on our side, Vesper. Only one place left to go: down into the Shadow Sewers."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chapter_5",
+      "number": 5,
+      "ward": "sewer",
+      "title_key": "story.ch5.title",
+      "title_fallback": "Chapter 5: Shadow Sewers",
+      "subtitle_key": "story.ch5.subtitle",
+      "subtitle_fallback": "The final march into the Rat Matriarch's warren.",
+      "intro_map": "sewer_sluiceways",
+      "boss_map": "the_warren",
+      "unlock_cat": "",
+      "unlock_hero": "",
+      "scenes": [
+        {
+          "id": "ch5_pre",
+          "trigger": "pre_chapter",
+          "map_id": "sewer_sluiceways",
+          "title_key": "story.ch5_pre.title",
+          "title_fallback": "Into the Sluiceways",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.clover",
+              "speaker_fallback": "Captain Clover",
+              "portrait_id": "clover",
+              "portrait_kind": "cat",
+              "text_key": "story.ch5_pre.l1",
+              "text_fallback": "Lanterns up! The sluice gates alternate every wave, so watch which grate opens next."
+            },
+            {
+              "speaker_key": "story.speaker.pebble",
+              "speaker_fallback": "Sister Pebble",
+              "portrait_id": "pebble",
+              "portrait_kind": "cat",
+              "text_key": "story.ch5_pre.l2",
+              "text_fallback": "Every stolen biscuit is itemized in my ledger. Today we collect the balance in full."
+            }
+          ]
+        },
+        {
+          "id": "ch5_boss",
+          "trigger": "pre_boss",
+          "map_id": "the_warren",
+          "title_key": "story.ch5_boss.title",
+          "title_fallback": "The Rat Matriarch",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.matriarch",
+              "speaker_fallback": "Rat Matriarch",
+              "portrait_id": "matriarch",
+              "portrait_kind": "rat",
+              "text_key": "story.ch5_boss.l1",
+              "text_fallback": "So the little rooftop clowder crawled all the way into my Warren! Do you really think yarn and whiskers can stop my empire?"
+            },
+            {
+              "speaker_key": "story.speaker.mittens",
+              "speaker_fallback": "Mittens",
+              "portrait_id": "mittens",
+              "portrait_kind": "cat",
+              "text_key": "story.ch5_boss.l2",
+              "text_fallback": "Yarn, whiskers, mortar shells, starlight, and a whole alley of friends. Give back our kibble, Matriarch — this neighborhood is ours!"
+            }
+          ]
+        },
+        {
+          "id": "ch5_post",
+          "trigger": "post_chapter",
+          "map_id": "the_warren",
+          "title_key": "story.ch5_post.title",
+          "title_fallback": "Supper Under the Lanterns",
+          "lines": [
+            {
+              "speaker_key": "story.speaker.pip",
+              "speaker_fallback": "Pip",
+              "portrait_id": "pip",
+              "portrait_kind": "cat",
+              "text_key": "story.ch5_post.l1",
+              "text_fallback": "We did it! The Matriarch retreated down the far drain and every single kibble sack is back in the pantry!"
+            },
+            {
+              "speaker_key": "story.speaker.mittens",
+              "speaker_fallback": "Mittens",
+              "portrait_id": "mittens",
+              "portrait_kind": "cat",
+              "text_key": "story.ch5_post.l2",
+              "text_fallback": "Warm milk and fishcakes for the whole clowder! Rest your paws tonight — and whenever the alley needs us again, we'll be ready."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -3,6 +3,8 @@ extends RefCounted
 
 const EN_PATH := "res://content/locales/en.json"
 const UK_PATH := "res://content/locales/uk.json"
+const RU_PATH := "res://content/locales/ru.json"
+const SUPPORTED_LANGUAGES: Array[String] = ["en", "uk", "ru"]
 
 var language := "en"
 var english: Dictionary = {}
@@ -10,11 +12,21 @@ var selected: Dictionary = {}
 
 func setup(preferred_language: String = "en") -> void:
 	english = _read_catalogue(EN_PATH)
-	language = "uk" if preferred_language == "uk" else "en"
-	selected = _read_catalogue(UK_PATH if language == "uk" else EN_PATH)
+	var lang := preferred_language.to_lower()
+	if not (lang in SUPPORTED_LANGUAGES):
+		lang = "en"
+	language = lang
+	var path := EN_PATH
+	if language == "uk":
+		path = UK_PATH
+	elif language == "ru":
+		path = RU_PATH
+	selected = _read_catalogue(path)
 
 func toggle() -> void:
-	setup("uk" if language == "en" else "en")
+	var idx := SUPPORTED_LANGUAGES.find(language)
+	var next_idx := (idx + 1) % SUPPORTED_LANGUAGES.size()
+	setup(SUPPORTED_LANGUAGES[next_idx])
 
 func text(key: String, fallback: String = "", replacements: Dictionary = {}) -> String:
 	var value := str(selected.get(key, english.get(key, fallback)))

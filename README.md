@@ -26,14 +26,14 @@ npm run test:all
 ```
 
 Other shortcuts:
-- `npm test` — Python balance & atlas harness (19 gates + Bub + Modifiers)
+- `npm test` — Python balance & atlas harness (20 gates + Bub + Modifiers)
 - `npm run test:sunny` — Sunny scripted match acceptance
 - `npm run test:expansion` — Testing Lab & Alley Crawl suites
 - `npm run test:godot` — Headless GDScript suites & parse/boot check
 
 ## Exporting & Downloading Desktop Builds
 
-Export presets for **Windows Desktop** and **Linux** are configured in `export_presets.cfg` (output goes to `export/`, which is gitignored).
+Export presets for **Windows Desktop**, **Linux**, and **Android (arm64)** are configured in `export_presets.cfg` (output goes to `export/`, which is gitignored).
 
 ### Download a Windows Build from GitHub Actions
 1. Open the repository's **Actions → Clowder CI & Release Export** tab.
@@ -53,3 +53,12 @@ For Linux:
 mkdir -p export/linux
 godot --headless --path . --export-release "Linux" export/linux/ClowderAlleySiege.x86_64
 ```
+
+## Round 4 Features (Campaign, Roster, Replays, Stats, RU & Android)
+
+- **Story Campaign:** 5 storybook chapters (15 dialogue scenes across Sunlit Alleys, Market Quarter, Harbor Docks, Rooftop Spires, and Shadow Sewers) with typewriter dialogue overlay, portraits, skip/fast-forward, save migration, and a **Story** archive modal to replay scenes.
+- **Expanded Roster:** Two new data-driven cats — **Cinder** (Hunt / Blast ember alchemist) and **Vesper** (Myth / Void astral seer, first Void damage cat) — plus hero **Captain Clover** (Acid lantern scout with *Briar Tonic* and *Clover Volley*), each with custom portraits, 10-frame animated sprite sheets, campaign unlocks, and DPS-per-cost balance gates.
+- **Deterministic Replays:** Matches are recorded as versioned seed + action logs in `user://replays/` (last 20 recent + unlimited favorites), verified with SHA-256 sim state hashes, and playable via the seekable **Replay Viewer** (`0.5x–4x`, pause, scrub) from the Results screen and Leaderboards.
+- **Lifetime Stats:** Persistent stats screen accessible from the Title Menu tracking matches, wins by difficulty, mice popped by type, damage by cat, favorite cat, best endless round, total Kibble earned, and play streaks — rendered with custom `Control` bar charts.
+- **Languages (EN / UK / RU):** Full Russian translation (`content/locales/ru.json`) with 100% key and placeholder parity across English, Ukrainian, and Russian (including all story dialogues).
+- **Android (arm64) & Touch Input:** Landscape arm64 Android export preset, touch gesture support (tap to place, long-press for details, pinch-to-zoom, clamped pan, enlarged touch hit targets), and an automated CI debug APK export job (`clowder-android-arm64-debug` artifact with an ephemeral CI debug keystore).

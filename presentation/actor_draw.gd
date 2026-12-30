@@ -8,7 +8,8 @@ const CAT_COLORS := {
 	"pip": Color("e67d22"), "nibs": Color("343c47"), "pudding": Color("d9ecf7"),
 	"biscuit": Color("d0692c"), "sable": Color("252b31"), "nim": Color("9a55b5"),
 	"goldie": Color("f2a23a"), "miso": Color("94705d"), "marlow": Color("3d8f9c"), "bub": Color("6f9f4d"), "honey": Color("eab342"), "mittens": Color("5c6b7d"),
-	"duchess": Color("9b59b6"), "baron": Color("c0392b"), "pebble": Color("27ae60")
+	"duchess": Color("9b59b6"), "baron": Color("c0392b"), "pebble": Color("27ae60"),
+	"cinder": Color("e06c2b"), "vesper": Color("58459e"), "clover": Color("3ea86b")
 }
 const COAT_COLORS := {
 	"rust": Color("b84124"), "slate": Color("71808f"), "moss": Color("4a7d38"),

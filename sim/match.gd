@@ -89,6 +89,7 @@ var sells_count: int = 0
 var tricks_used_count: int = 0
 var max_cats_placed: int = 0
 var total_kibble_spent: int = 0
+var pops_by_type: Dictionary = {}
 var synergy_triggers_count: int = 0
 var boss_phase_callout: String = ""
 var boss_phase_callout_timer: float = 0.0
@@ -548,6 +549,12 @@ func upgrade_tower(tower: SimTower, path_key: String) -> bool:
 	total_kibble_spent += int(check.get("price", 0))
 	replay.log_action(tick_counter, "upgrade_tower", {"tower_id": tower.instance_id, "path": path_key})
 	return true
+
+func set_tower_target(tower: SimTower, priority: int) -> void:
+	if tower == null:
+		return
+	tower.target_priority = priority
+	replay.log_action(tick_counter, "set_target", {"tower_id": tower.instance_id, "priority": priority})
 
 func sell_tower(tower: SimTower) -> int:
 	if not economy.allow_selling:
@@ -2056,6 +2063,36 @@ func trigger_hero_ability(slot: int) -> bool:
 					60.0,
 					0.5
 				)
+				projectiles.append(p)
+	elif hero.id == "clover":
+		if slot == 1:
+			# Briar Tonic: botanical Acid zone on nearest track point
+			var nearest_s = _find_nearest_track_s(hero.position)
+			var zone_pos = get_point_on_path(nearest_s)
+			ground_zones.append({
+				"type": "acid",
+				"position": zone_pos,
+				"radius": 65.0,
+				"dps": 6.0,
+				"duration": 6.0,
+				"damage_type": SimConstants.DamageType.ACID,
+				"slow": 0.25
+			})
+		elif slot == 2:
+			# Clover Volley: 5 piercing Acid alchemical vials at strongest enemies
+			var alive_targets: Array = []
+			for u in units:
+				if u.is_alive:
+					alive_targets.append(u)
+			alive_targets.sort_custom(func(a, b): return a.max_hp > b.max_hp)
+			for i in range(5):
+				var tgt_pos: Vector2 = hero.position + Vector2(cos(float(i) * TAU / 5.0), sin(float(i) * TAU / 5.0)) * 240.0
+				if i < alive_targets.size():
+					var u_tgt = alive_targets[i]
+					tgt_pos = get_point_on_path(u_tgt.s, u_tgt.path_index)
+				proj_id_counter += 1
+				var p = _acquire_projectile()
+				p.setup_linear(proj_id_counter, -1, hero.position, tgt_pos, 12, SimConstants.DamageType.ACID, 6, 480.0, false)
 				projectiles.append(p)
 	elif hero.id == "pebble":
 		if slot == 1:

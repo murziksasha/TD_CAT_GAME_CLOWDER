@@ -47,3 +47,11 @@ These specifications govern all simulation logic, data authorship in `content/`,
 - **Bare Paw as Mastery Truth**: Every map must be beatable on Bare Paw (no Insights, no tricks, no continues, no selling) using only mastery tiers available by natural play.
 - **Deterministic Sim**: Seeded RNG; no wall-clock or asynchronous timing in `sim/`. Proposed multiplayer requires verified cross-platform determinism and versioned, synchronized inputs; see SPEC 11 and the unratified SPEC 13.
 
+
+## Round 4 Additions
+- **Story Campaign**: `content/story/chapters.json`, `sim/story_campaign.gd`, `presentation/dialogue_overlay.gd`, `presentation/story_modal.gd`.
+- **Roster**: Cinder (Hunt / Blast), Vesper (Myth / Void), and Hero Captain Clover (Acid / Lantern Scout) in `content/cats/` and `content/heroes/`.
+- **Deterministic Replays**: v3 seed + action logs with SHA-256 state hashing (`sim/replay_manager.gd`, `presentation/replay_viewer.gd`).
+- **Lifetime Stats**: `sim/stats_tracker.gd` and `presentation/stats_modal.gd` with `Control` bar charts.
+- **Localization**: 3-locale parity across English (`en.json`), Ukrainian (`uk.json`), and Russian (`ru.json`).
+- **Android & Touch**: `presentation/touch_input.gd`, arm64 preset in `export_presets.cfg`, and CI APK build job.

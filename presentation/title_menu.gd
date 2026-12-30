@@ -6,6 +6,7 @@ const SimSaveManager = preload("res://sim/save_manager.gd")
 const WoodTheme = preload("res://presentation/wood_theme.gd")
 
 signal play_pressed
+signal story_pressed
 signal build_alley_pressed
 signal daily_rewards_pressed
 signal weekly_challenge_pressed
@@ -16,6 +17,7 @@ signal shop_pressed
 signal prestige_shop_pressed
 signal settings_pressed
 signal leaderboard_pressed
+signal stats_pressed
 signal coop_pressed
 
 var build_btn: Button
@@ -132,6 +134,10 @@ func _build_ui() -> void:
 		play_pressed.emit()
 	, Color(0.42, 0.95, 0.48))
 
+	_add_menu_btn(center_vbox, "Story Campaign", func():
+		story_pressed.emit()
+	, Color(0.98, 0.84, 0.52))
+
 	daily_btn = _add_menu_btn(center_vbox, "Daily Golden Bones & Challenge", func():
 		daily_rewards_pressed.emit()
 	, Color(1.0, 0.88, 0.35))
@@ -168,6 +174,10 @@ func _build_ui() -> void:
 	_add_menu_btn(center_vbox, "Leaderboards", func():
 		leaderboard_pressed.emit()
 	, Color(1.0, 0.88, 0.45))
+
+	_add_menu_btn(center_vbox, "Lifetime Stats", func():
+		stats_pressed.emit()
+	, Color(0.62, 0.86, 0.98))
 
 	_add_menu_btn(center_vbox, "Co-op Mode", func():
 		coop_pressed.emit()

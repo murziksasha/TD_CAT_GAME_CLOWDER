@@ -111,6 +111,29 @@ func get_default_profile() -> Dictionary:
 			"skipped": false,
 			"step": 0
 		},
+		"story_progress": {
+			"seen_scenes": [],
+			"completed_chapters": [],
+			"last_scene_id": ""
+		},
+		"lifetime_stats": {
+			"matches_played": 0,
+			"total_wins": 0,
+			"wins_by_difficulty": {
+				"sunny": 0,
+				"sprint": 0,
+				"alley": 0,
+				"night": 0,
+				"last_whisker": 0,
+				"bare_paw": 0
+			},
+			"mice_popped_by_type": {},
+			"damage_by_cat": {},
+			"best_endless_round": 0,
+			"total_kibble_earned": 0,
+			"play_streak_current": 0,
+			"play_streak_best": 0
+		},
 		"mastery": {
 			"pip": 0,
 			"nibs": 0,
@@ -122,7 +145,9 @@ func get_default_profile() -> Dictionary:
 			"miso": 0,
 			"marlow": 0,
 			"bub": 0,
-			"honey": 0
+			"honey": 0,
+			"cinder": 0,
+			"vesper": 0
 		},
 		"mastery_rank10_claimed": {},
 		"medals": {

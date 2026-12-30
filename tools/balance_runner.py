@@ -352,6 +352,8 @@ def test_tide_lift_100_refund():
 def test_locale_catalogue_parity():
     en = load_json("locales/en.json")
     uk = load_json("locales/uk.json")
+    ru = load_json("locales/ru.json")
+    assert set(en.keys()) == set(ru.keys()), f"ru locale key mismatch: missing={set(en.keys())-set(ru.keys())} extra={set(ru.keys())-set(en.keys())}"
     assert set(en) == set(uk), "English and Ukrainian locale keys must match exactly"
     assert en["ui.language"] == "UA" and uk["ui.language"] == "EN"
     assert uk["map.sunny_gutter"] == "Сонячна ринва"
@@ -516,6 +518,45 @@ def test_round3_endless_scaling_and_reward_gates():
     assert len(cfg.get("wave_templates", [])) >= 4, "Endless must define at least 4 wave templates"
     print(f"[PASS] [19/19] Endless scaling & reward gates validated (HP +{hp_g*100:.1f}%/wave, speed cap {max_spd}x, 0 Golden Bones, FC cap {rew.get('milestone_fishcoin_cap_per_run')}).")
 
+def test_round4_roster_dps_band():
+    import glob as _glob
+    base_1t = []
+    base_eff = []
+    r4_stats = {}
+    for p in sorted(_glob.glob(os.path.join(BASE_DIR, "content", "cats", "*.json"))):
+        if p.endswith("index.json"):
+            continue
+        d = json.load(open(p, encoding="utf-8"))
+        b = d.get("base", {})
+        cost = max(1, int(d.get("cost", 1)))
+        dmg = float(b.get("damage", 0))
+        pierce = int(b.get("pierce", 1))
+        cd = max(0.05, float(b.get("cooldown", 1.0)))
+        if dmg <= 0:
+            continue
+        d1k = (dmg / cd) / cost * 1000.0
+        e1k = (dmg * min(pierce, 4) / cd) / cost * 1000.0
+        if d["id"] in ("cinder", "vesper"):
+            r4_stats[d["id"]] = (d1k, e1k)
+            assert len(d.get("paths", {})) == 3, f"{d['id']} must have 3 upgrade paths"
+            for pk, pv in d["paths"].items():
+                assert len(pv.get("tiers", [])) == 5, f"{d['id']}.{pk} must have 5 tiers"
+        else:
+            base_1t.append(d1k)
+            base_eff.append(e1k)
+    for cid in ("cinder", "vesper"):
+        assert cid in r4_stats, f"Missing Round 4 cat {cid}"
+        d1k, e1k = r4_stats[cid]
+        assert min(base_1t) <= d1k <= max(base_1t), f"{cid} 1T DPS/1k {d1k:.2f} outside [{min(base_1t):.2f}, {max(base_1t):.2f}]"
+        assert min(base_eff) <= e1k <= max(base_eff), f"{cid} Eff DPS/1k {e1k:.2f} outside [{min(base_eff):.2f}, {max(base_eff):.2f}]"
+    clover = json.load(open(os.path.join(BASE_DIR, "content", "heroes", "clover.json"), encoding="utf-8"))
+    cb = clover["base"]
+    c_1t = (float(cb["damage"]) / max(0.05, float(cb["cooldown"]))) / max(1, int(clover["place_cost"])) * 1000.0
+    assert 0.8 <= c_1t <= 6.0, f"Clover hero 1T DPS/1k {c_1t:.2f} outside [0.8, 6.0]"
+    assert "ability_1" in clover["active_abilities"] and "ability_2" in clover["active_abilities"]
+    print(f"[PASS] [20/20] Round 4 roster DPS-per-cost validated (cinder 1T={r4_stats['cinder'][0]:.2f}, vesper 1T={r4_stats['vesper'][0]:.2f}, clover 1T={c_1t:.2f}).")
+
+
 if __name__ == "__main__":
     print("==================================================")
     print("   CLOWDER: ALLEY SIEGE -- BALANCE HARNESS CHECKS  ")
@@ -544,6 +585,7 @@ if __name__ == "__main__":
     test_round2_honey_dps_band()
     test_round2_synergy_power_ceiling()
     test_round3_endless_scaling_and_reward_gates()
+    test_round4_roster_dps_band()
     print("==================================================")
     print("   ALL 19 BALANCE & ATLAS GATES PASSED CLEANLY    ")
     print("==================================================")

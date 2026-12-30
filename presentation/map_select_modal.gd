@@ -7,6 +7,7 @@ const WoodTheme = preload("res://presentation/wood_theme.gd")
 const ClowderLocalization = preload("res://presentation/localization.gd")
 
 signal map_mode_selected(map_id: String, mode: int, modifier_id: String)
+signal story_pressed
 signal closed
 
 const MEDAL_MODES := [
@@ -133,6 +134,14 @@ func _build_ui() -> void:
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title_lbl)
+
+	var story_btn := Button.new()
+	story_btn.text = _tx("story.btn", "Story")
+	story_btn.pressed.connect(func():
+		visible = false
+		story_pressed.emit()
+	)
+	header.add_child(story_btn)
 
 	var close_btn := Button.new()
 	close_btn.text = "Close"
