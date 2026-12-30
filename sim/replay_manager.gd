@@ -198,11 +198,11 @@ static func apply_action(sim, action: Dictionary) -> void:
 		"upgrade_tower":
 			var t = _find_tower_by_id(sim, int(p.get("tower_id", -1)))
 			if t != null:
-				sim.upgrade_tower(t, str(p.get("path", "path_a")))
+				sim.upgrade_tower(t, str(p.get("path", "path_a")), int(p.get("actor_id", 0)))
 		"sell_tower":
 			var t = _find_tower_by_id(sim, int(p.get("tower_id", -1)))
 			if t != null:
-				sim.sell_tower(t)
+				sim.sell_tower(t, int(p.get("actor_id", 0)))
 		"set_target":
 			var t = _find_tower_by_id(sim, int(p.get("tower_id", -1)))
 			if t != null:
@@ -224,6 +224,8 @@ static func apply_action(sim, action: Dictionary) -> void:
 			var tgt = _find_tower_by_id(sim, int(p.get("target_id", -1)))
 			if bub != null and tgt != null:
 				sim.assign_brew_target(bub, tgt)
+		"transfer_kibble":
+			sim.transfer_kibble(int(p.get("from", 1)), int(p.get("to", 2)), int(p.get("amount", 0)))
 		"speed":
 			pass # Viewer-only playback metadata
 
@@ -247,6 +249,8 @@ static func run_replay_to_tick(replay_dict: Dictionary, target_tick: int, bundle
 	)
 	if bundle.has("tricks"):
 		sim.load_tricks_data(bundle["tricks"])
+	if bool(replay_dict.get("coop_enabled", false)):
+		sim.enable_coop(str(replay_dict.get("coop_kibble_mode", "split")), str(replay_dict.get("hero_id", "mittens")), str(replay_dict.get("p2_hero_id", "duchess")))
 
 	var actions: Array = replay_dict.get("actions", [])
 	var action_idx := 0

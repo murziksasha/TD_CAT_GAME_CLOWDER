@@ -35,6 +35,12 @@ steps.push(
   { name: "Round 4: Lifetime Stats Tracking, Migration & Charts (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_stats.gd"] },
   { name: "Round 4: 3-Locale Parity (EN / UK / RU) (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_locale_parity.gd"] },
   { name: "Round 4: Touch Input Gestures & Hit Targets (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_touch_input.gd"] },
+  { name: "Round 5: Gamepad Input, Prompts, Rebinding & Modal Focus (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_gamepad.gd"] },
+  { name: "Round 5: Local Co-op Determinism, Replay Hash & Leaderboard (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_coop.gd"] },
+  { name: "Round 5: Seasonal Events, Reward Track & Anti-Clock-Cheat (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_seasonal_events.gd"] },
+  { name: "Round 5: Boss Rush Mode, Sim-Tick Splits & Reward Caps (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_boss_rush.gd"] },
+  { name: "Round 5: Daily Quests Seeding, Reroll, Progress & Migration (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_daily_quests.gd"] },
+  { name: "Round 5: Custom Map Sharing, Share Codes & Validation (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_custom_map_sharing.gd"] },
   { name: "Godot Headless Parse & Boot Check", cmd: godotBin, args: ["--headless", "--path", ".", "--quit"] }
 );
 

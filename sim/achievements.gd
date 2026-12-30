@@ -84,6 +84,13 @@ static func record_match_stats(save_mgr: SimSaveManager, summary: Dictionary) ->
 		stats["honey_placed"] = int(stats.get("honey_placed", 0)) + honey_add
 	if bool(summary.get("weekly_clear", false)):
 		stats["weekly_clears"] = int(stats.get("weekly_clears", 0)) + 1
+	if bool(summary.get("coop", false)) and bool(summary.get("won", false)):
+		stats["coop_wins"] = int(stats.get("coop_wins", 0)) + 1
+		if int(summary.get("p1_towers", 0)) >= 3 and int(summary.get("p2_towers", 0)) >= 3:
+			stats["coop_dual_wins"] = int(stats.get("coop_dual_wins", 0)) + 1
+	var kt := int(summary.get("kibble_transfers", 0))
+	if kt > int(stats.get("max_coop_transfers", 0)):
+		stats["max_coop_transfers"] = kt
 	var bosses: Array = stats.get("bosses_defeated", [])
 	for b in summary.get("bosses_defeated", []):
 		var bs := str(b)
@@ -103,6 +110,9 @@ static func _check_condition(ach_id: String, save_mgr: SimSaveManager) -> bool:
 
 	match ach_id:
 		"first_win": return int(stats.get("wins", 0)) >= 1
+		"coop_first_win": return int(stats.get("coop_wins", 0)) >= 1
+		"coop_kibble_share": return int(stats.get("max_coop_transfers", 0)) >= 5
+		"coop_dual_defense": return int(stats.get("coop_dual_wins", 0)) >= 1
 		"sprint_victor": return int(stats.get("sprint_wins", 0)) >= 1
 		"bare_paw_legend": return int(stats.get("bare_paw_wins", 0)) >= 1
 		"three_star_clear": return has_any_three_star(save_mgr)

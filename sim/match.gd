@@ -6,12 +6,14 @@ const SimConstants = preload("res://sim/constants.gd")
 const SimSynergies = preload("res://sim/synergies.gd")
 const SimEconomy = preload("res://sim/economy.gd")
 const SimReplay = preload("res://sim/replay.gd")
+const SimCoop = preload("res://sim/coop.gd")
 const SimTower = preload("res://sim/tower.gd")
 const SimHero = preload("res://sim/hero.gd")
 const SimUnit = preload("res://sim/unit.gd")
 const SimProjectile = preload("res://sim/projectile.gd")
 const SimSpatialGrid = preload("res://sim/spatial_grid.gd")
 const SimEndless = preload("res://sim/endless.gd")
+const SimBossRush = preload("res://sim/boss_rush.gd")
 
 var tick_counter: int = 0
 var mode: int = SimConstants.GameMode.SUNNY
@@ -38,6 +40,8 @@ var match_lost: bool = false
 
 var economy: SimEconomy
 var replay: SimReplay
+var coop: SimCoop = SimCoop.new()
+var boss_rush: SimBossRush = SimBossRush.new()
 var random: RandomNumberGenerator
 
 var towers: Array[SimTower] = []
@@ -467,6 +471,45 @@ func has_line_of_sight(from_pos: Vector2, to_pos: Vector2) -> bool:
 			return false
 	return true
 
+func enable_coop(kibble_mode: String = "split", p1_hero_id: String = "mittens", p2_hero_id: String = "duchess") -> void:
+	coop.setup(economy.kibble, kibble_mode, p1_hero_id, p2_hero_id)
+	replay.coop_enabled = true
+	replay.coop_kibble_mode = coop.kibble_mode
+	replay.p2_hero_id = coop.p2_hero_id
+
+func transfer_kibble(from_player: int, to_player: int, amount: int) -> bool:
+	if coop.enabled:
+		coop.sync_from_economy(economy.kibble)
+	if not coop.transfer_kibble(from_player, to_player, amount):
+		return false
+	economy.kibble = coop.total_kibble()
+	_note_presentation("kibble_transfer", {"from": from_player, "to": to_player, "amount": amount})
+	replay.log_action(tick_counter, "transfer_kibble", {"from": from_player, "to": to_player, "amount": amount})
+	return true
+
+func compute_state_hash() -> String:
+	var t_sig: Array = []
+	for t in towers:
+		t_sig.append("%d:%s:%d:%d,%d,%d:%d,%d" % [
+			t.instance_id, t.cat_id, t.owner_id,
+			int(t.tiers.get("path_a", 0)), int(t.tiers.get("path_b", 0)), int(t.tiers.get("path_c", 0)),
+			int(round(t.position.x)), int(round(t.position.y))
+		])
+	var sum_pops := 0
+	for t in towers:
+		sum_pops += int(t.damage_dealt)
+	var payload := {
+		"tick": tick_counter,
+		"round": current_round,
+		"lives": lives,
+		"kibble": economy.kibble,
+		"pops": sum_pops,
+		"spent": total_kibble_spent,
+		"towers": t_sig,
+		"coop": coop.to_state_dict()
+	}
+	return JSON.stringify(payload).sha256_text()
+
 func place_tower(cat_id: String, pos: Vector2, owner_id: int = 1) -> SimTower:
 	var placement := can_place_tower_at(cat_id, pos)
 	if not placement.get("valid", false):
@@ -474,8 +517,14 @@ func place_tower(cat_id: String, pos: Vector2, owner_id: int = 1) -> SimTower:
 	var cdata: Dictionary = cat_blueprints.get(cat_id, {})
 	var price = int(placement.get("price", cdata.get("cost", 200)))
 	
-	if not economy.spend(price):
-		return null
+	if coop.enabled:
+		coop.sync_from_economy(economy.kibble)
+		if not coop.spend(owner_id, price):
+			return null
+		economy.kibble = coop.total_kibble()
+	else:
+		if not economy.spend(price):
+			return null
 		
 	unit_id_counter += 1
 	var tower = SimTower.new()
@@ -485,6 +534,8 @@ func place_tower(cat_id: String, pos: Vector2, owner_id: int = 1) -> SimTower:
 	tower.ruleset_projectile_speed_mult = float(expansion_effects.get("projectile_speed_percent", 0.0)) / 100.0
 	tower.footprint_radius *= 1.0 + float(expansion_effects.get("footprint_percent", 0.0)) / 100.0
 	tower.owner_id = owner_id
+	if coop.enabled:
+		coop.note_tower_placed(owner_id)
 	towers.append(tower)
 	_update_aura_buffs()
 	_note_presentation("place", {"id": tower.instance_id, "cat": cat_id, "x": pos.x, "y": pos.y, "owner_id": owner_id})
@@ -535,19 +586,28 @@ func can_upgrade_tower(tower: SimTower, path_key: String) -> Dictionary:
 		return {"allowed": false, "reason": "NO_KIBBLE", "price": price}
 	return {"allowed": true, "reason": "OK", "price": price}
 
-func upgrade_tower(tower: SimTower, path_key: String) -> bool:
+func upgrade_tower(tower: SimTower, path_key: String, actor_id: int = 0) -> bool:
 	var check = can_upgrade_tower(tower, path_key)
 	if not check.get("allowed", false):
 		return false
-	var price = int(check.get("price", 0))
-	if not economy.spend(price):
+	var eff_actor := actor_id if actor_id > 0 else tower.owner_id
+	if coop.enabled and not coop.can_manage_tower(eff_actor, tower.owner_id):
 		return false
+	var price = int(check.get("price", 0))
+	if coop.enabled:
+		coop.sync_from_economy(economy.kibble)
+		if not coop.spend(eff_actor, price):
+			return false
+		economy.kibble = coop.total_kibble()
+	else:
+		if not economy.spend(price):
+			return false
 		
 	tower.apply_upgrade(path_key, price)
 	_update_aura_buffs()
 	_note_presentation("upgrade", {"id": tower.instance_id, "path": path_key, "tier": tower.tiers.get(path_key, 0)})
 	total_kibble_spent += int(check.get("price", 0))
-	replay.log_action(tick_counter, "upgrade_tower", {"tower_id": tower.instance_id, "path": path_key})
+	replay.log_action(tick_counter, "upgrade_tower", {"tower_id": tower.instance_id, "path": path_key, "actor_id": eff_actor})
 	return true
 
 func set_tower_target(tower: SimTower, priority: int) -> void:
@@ -556,15 +616,23 @@ func set_tower_target(tower: SimTower, priority: int) -> void:
 	tower.target_priority = priority
 	replay.log_action(tick_counter, "set_target", {"tower_id": tower.instance_id, "priority": priority})
 
-func sell_tower(tower: SimTower) -> int:
+func sell_tower(tower: SimTower, actor_id: int = 0) -> int:
 	if not economy.allow_selling:
 		return 0
+	var eff_actor := actor_id if actor_id > 0 else tower.owner_id
+	if coop.enabled and not coop.can_manage_tower(eff_actor, tower.owner_id):
+		return 0
+	if coop.enabled:
+		coop.sync_from_economy(economy.kibble)
 	var refund = economy.refund_sell(tower.total_spent)
+	if coop.enabled:
+		coop.credit_player(tower.owner_id, refund)
+		economy.kibble = coop.total_kibble()
 	sells_count += 1
 	_remove_tower_side_effects(tower)
 	towers.erase(tower)
 	_update_aura_buffs()
-	replay.log_action(tick_counter, "sell_tower", {"tower_id": tower.instance_id})
+	replay.log_action(tick_counter, "sell_tower", {"tower_id": tower.instance_id, "actor_id": eff_actor})
 	return refund
 
 func lift_tower_tide(tower: SimTower) -> int:
@@ -966,6 +1034,11 @@ func spawn_unit(config: Dictionary, path_s: float = 0.0) -> SimUnit:
 	return u
 
 func tick() -> void:
+	_tick_internal()
+	if coop.enabled:
+		coop.sync_from_economy(economy.kibble)
+
+func _tick_internal() -> void:
 	if match_won or match_lost:
 		return
 		

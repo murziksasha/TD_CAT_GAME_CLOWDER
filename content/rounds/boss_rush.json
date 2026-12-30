@@ -1,0 +1,164 @@
+{
+  "mode": "boss_rush",
+  "starting_kibble": 1200,
+  "starting_lives": 100,
+  "build_phase_ticks": 300,
+  "fishcoin_reward_cap": 150,
+  "fishcoin_per_stage": 25,
+  "first_clear_golden_bones": 3,
+  "max_first_clear_maps_gb": 10,
+  "stages": [
+    {
+      "stage": 1,
+      "boss_id": "ironback_captain",
+      "name": "Ironback Captain",
+      "stage_kibble_bonus": 0,
+      "target_ticks": 900,
+      "escorts": [
+        {
+          "coat": "iron",
+          "count": 8
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "boss_id": "burrow",
+      "name": "Burrow Rat",
+      "stage_kibble_bonus": 900,
+      "target_ticks": 1100,
+      "escorts": [
+        {
+          "coat": "porcelain",
+          "count": 6
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "boss_id": "bristle",
+      "name": "Bristle Rat",
+      "stage_kibble_bonus": 1400,
+      "target_ticks": 1300,
+      "escorts": [
+        {
+          "coat": "soot",
+          "count": 10
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "boss_id": "monarch",
+      "name": "Monarch Rat",
+      "stage_kibble_bonus": 2200,
+      "target_ticks": 1600,
+      "escorts": [
+        {
+          "coat": "prism",
+          "count": 6
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "boss_id": "dusk",
+      "name": "Dusk Rat",
+      "stage_kibble_bonus": 3000,
+      "target_ticks": 1900,
+      "escorts": [
+        {
+          "coat": "ink",
+          "count": 10
+        }
+      ]
+    },
+    {
+      "stage": 6,
+      "boss_id": "matriarch",
+      "name": "Rat Matriarch",
+      "stage_kibble_bonus": 4500,
+      "target_ticks": 2400,
+      "escorts": [
+        {
+          "coat": "marble",
+          "count": 8
+        }
+      ]
+    }
+  ],
+  "rounds": {
+    "1": [
+      {
+        "rat": "ironback_captain",
+        "count": 1,
+        "spacing": 1
+      },
+      {
+        "coat": "iron",
+        "count": 8,
+        "spacing": 0.45
+      }
+    ],
+    "2": [
+      {
+        "rat": "burrow",
+        "count": 1,
+        "spacing": 1
+      },
+      {
+        "coat": "porcelain",
+        "count": 6,
+        "spacing": 0.4
+      }
+    ],
+    "3": [
+      {
+        "rat": "bristle",
+        "count": 1,
+        "spacing": 1
+      },
+      {
+        "coat": "soot",
+        "count": 10,
+        "spacing": 0.35
+      }
+    ],
+    "4": [
+      {
+        "rat": "monarch",
+        "count": 1,
+        "spacing": 1
+      },
+      {
+        "coat": "prism",
+        "count": 6,
+        "spacing": 0.4
+      }
+    ],
+    "5": [
+      {
+        "rat": "dusk",
+        "count": 1,
+        "spacing": 1
+      },
+      {
+        "coat": "ink",
+        "count": 10,
+        "spacing": 0.35
+      }
+    ],
+    "6": [
+      {
+        "rat": "matriarch",
+        "count": 1,
+        "spacing": 1
+      },
+      {
+        "coat": "marble",
+        "count": 8,
+        "spacing": 0.4
+      }
+    ]
+  }
+}

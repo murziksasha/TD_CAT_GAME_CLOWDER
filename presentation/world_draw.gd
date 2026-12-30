@@ -335,6 +335,20 @@ func _draw_map_theme_overlay(canvas: CanvasItem) -> void:
 			var pulse := 0.14 + 0.08 * sin(anim_time * 2.5 + float(i))
 			canvas.draw_circle(Vector2(lx, ly), 22.0, Color(accent.r, accent.g, accent.b, pulse))
 			canvas.draw_circle(Vector2(lx, ly), 3.0, Color(1.0, 0.94, 0.72, 0.85))
+	elif amb == "new_year_lantern":
+		# Top festive pine garland with glowing paper lanterns
+		for gx in range(40, 1240, 80):
+			var sway := sin(anim_time * 1.4 + float(gx) * 0.02) * 3.0
+			canvas.draw_line(Vector2(gx, 66.0), Vector2(gx + 80, 66.0 + sway), Color(0.14, 0.42, 0.24, 0.88), 4.0)
+			var lp := Vector2(gx + 40, 78.0 + sway)
+			canvas.draw_circle(lp, 16.0, Color(1.0, 0.72, 0.24, 0.18))
+			canvas.draw_circle(lp, 5.5, Color(0.95, 0.22, 0.18, 0.92))
+			canvas.draw_circle(lp, 2.5, Color(1.0, 0.92, 0.65, 0.95))
+		# Drifting snow particles
+		for i in range(32):
+			var sx := fmod(float(i) * 43.0 + anim_time * 16.0 + sin(anim_time + float(i)) * 10.0, 1280.0)
+			var sy := fmod(float(i) * 31.0 + anim_time * (24.0 + float(i % 5) * 5.0), 720.0)
+			canvas.draw_circle(Vector2(sx, sy), 2.0 + float(i % 2), Color(0.95, 0.98, 1.0, 0.76))
 	elif amb == "petals":
 		for i in range(22):
 			var px := fmod(float(i) * 63.0 + anim_time * 24.0, 1280.0)

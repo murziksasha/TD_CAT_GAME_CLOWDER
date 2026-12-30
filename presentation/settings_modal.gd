@@ -4,6 +4,7 @@ extends PanelContainer
 
 const SimSaveManager = preload("res://sim/save_manager.gd")
 const PresentationAccessibility = preload("res://presentation/accessibility.gd")
+const PresentationGamepadInput = preload("res://presentation/gamepad_input.gd")
 const SimSaveTransfer = preload("res://sim/save_transfer.gd")
 
 signal closed
@@ -19,6 +20,9 @@ var colorblind_btn: OptionButton
 var high_contrast_check: CheckBox
 var keybind_buttons: Dictionary = {}
 var listening_action: String = ""
+var gamepad_layout_btn: OptionButton
+var gamepad_buttons: Dictionary = {}
+var listening_gamepad_action: String = ""
 var save_status_lbl: Label
 var export_dialog: FileDialog
 var import_dialog: FileDialog
@@ -31,6 +35,7 @@ var master_mute_check: CheckBox
 var music_mute_check: CheckBox
 var sfx_mute_check: CheckBox
 var lang_btn: OptionButton
+var event_preview_btn: OptionButton
 var mouse_sprites: Dictionary = {}
 var _loading_ui: bool = false
 
@@ -261,6 +266,68 @@ func _build_ui() -> void:
 		kb_grid.add_child(cell_row)
 		keybind_buttons[act] = abtn
 
+	# 3e. Gamepad Layout & Rebinding
+	var gp_layout_hbox := HBoxContainer.new()
+	root_vbox.add_child(gp_layout_hbox)
+	var gp_layout_lbl := Label.new()
+	gp_layout_lbl.text = "Controller Prompts:"
+	gp_layout_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gp_layout_hbox.add_child(gp_layout_lbl)
+	gamepad_layout_btn = OptionButton.new()
+	gamepad_layout_btn.add_item("Auto-Detect")
+	gamepad_layout_btn.add_item("Xbox (A/B/X/Y)")
+	gamepad_layout_btn.add_item("PlayStation (Cross/Circle)")
+	gamepad_layout_btn.item_selected.connect(_on_setting_changed)
+	gp_layout_hbox.add_child(gamepad_layout_btn)
+
+	var gp_hdr_row := HBoxContainer.new()
+	root_vbox.add_child(gp_hdr_row)
+	var gp_hdr := Label.new()
+	gp_hdr.text = "Gamepad Rebinding (click, then press controller button):"
+	gp_hdr.add_theme_font_size_override("font_size", 13)
+	gp_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	gp_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gp_hdr_row.add_child(gp_hdr)
+	var gp_reset_btn := Button.new()
+	gp_reset_btn.text = "Reset Gamepad"
+	gp_reset_btn.pressed.connect(_on_reset_gamepad_bindings)
+	gp_hdr_row.add_child(gp_reset_btn)
+
+	var gp_grid := GridContainer.new()
+	gp_grid.columns = 2
+	gp_grid.add_theme_constant_override("h_separation", 12)
+	gp_grid.add_theme_constant_override("v_separation", 6)
+	root_vbox.add_child(gp_grid)
+	var gp_labels := {
+		"clowder_gp_confirm": "Place / Confirm",
+		"clowder_gp_cancel": "Cancel / Back",
+		"clowder_gp_upgrade": "Upgrade Cat",
+		"clowder_gp_target": "Cycle Target",
+		"clowder_gp_sell": "Sell Cat",
+		"clowder_gp_radial": "Cat Radial Menu",
+		"clowder_gp_prev_cat": "Previous Cat",
+		"clowder_gp_next_cat": "Next Cat",
+		"clowder_gp_start_wave": "Start Wave",
+		"clowder_gp_speed": "Cycle Speed",
+		"clowder_gp_hero_1": "Hero Ability 1",
+		"clowder_gp_hero_2": "Hero Ability 2",
+		"clowder_gp_trick": "Use Trick",
+		"clowder_gp_pause": "Pause Menu"
+	}
+	for gp_act in PresentationGamepadInput.GAMEPAD_ACTION_ORDER:
+		var gp_row := HBoxContainer.new()
+		gp_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var glbl := Label.new()
+		glbl.text = str(gp_labels.get(gp_act, gp_act))
+		glbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gp_row.add_child(glbl)
+		var gbtn := Button.new()
+		gbtn.custom_minimum_size = Vector2(105, 30)
+		gbtn.pressed.connect(func(): _begin_gamepad_rebind(gp_act))
+		gp_row.add_child(gbtn)
+		gp_grid.add_child(gp_row)
+		gamepad_buttons[gp_act] = gbtn
+
 	root_vbox.add_child(HSeparator.new())
 
 	# 4. Audio Mixer (Master, Music, SFX + Mute)
@@ -283,6 +350,19 @@ func _build_ui() -> void:
 	sfx_mute_check = sfx_row["mute"]
 
 	root_vbox.add_child(HSeparator.new())
+
+	# 4b. Seasonal Event Preview Override
+	var ev_hbox := HBoxContainer.new()
+	root_vbox.add_child(ev_hbox)
+	var ev_lbl := Label.new()
+	ev_lbl.text = "Seasonal Event Preview:"
+	ev_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ev_hbox.add_child(ev_lbl)
+	event_preview_btn = OptionButton.new()
+	event_preview_btn.add_item("Auto (Real Calendar)")
+	event_preview_btn.add_item("Preview: New Year Lantern Festival")
+	event_preview_btn.item_selected.connect(_on_setting_changed)
+	ev_hbox.add_child(event_preview_btn)
 
 	# 5. Language
 	var lang_hbox := HBoxContainer.new()
@@ -438,7 +518,10 @@ func _load_current_settings() -> void:
 	var cbm := PresentationAccessibility.normalize_colorblind_mode(str(s.get("colorblind_mode", "none")))
 	colorblind_btn.selected = PresentationAccessibility.VALID_COLORBLIND_MODES.find(cbm)
 	high_contrast_check.button_pressed = bool(s.get("high_contrast_path", false))
+	var gpl := PresentationGamepadInput.normalize_layout(str(s.get("gamepad_layout", "auto")))
+	gamepad_layout_btn.selected = PresentationGamepadInput.VALID_LAYOUTS.find(gpl)
 	_refresh_keybind_buttons()
+	_refresh_gamepad_buttons()
 
 	audio_slider.value = float(s.get("audio_master_volume", s.get("audio_volume", 0.8)))
 	music_slider.value = float(s.get("audio_music_volume", 0.65))
@@ -447,6 +530,9 @@ func _load_current_settings() -> void:
 	music_mute_check.button_pressed = bool(s.get("audio_music_muted", false))
 	sfx_mute_check.button_pressed = bool(s.get("audio_sfx_muted", false))
 
+	var ep := str(s.get("event_preview_id", ""))
+	if event_preview_btn != null:
+		event_preview_btn.selected = 1 if ep == "new_year_lantern_festival" else 0
 	var l = str(s.get("language", "en"))
 	lang_btn.selected = 2 if l == "ru" else (1 if l == "uk" else 0)
 	_loading_ui = false
@@ -469,6 +555,8 @@ func _on_setting_changed(_val = null) -> void:
 	s["text_scale"] = s["ui_scale"]
 	s["colorblind_mode"] = PresentationAccessibility.VALID_COLORBLIND_MODES[clampi(colorblind_btn.selected, 0, 3)]
 	s["high_contrast_path"] = high_contrast_check.button_pressed
+	s["gamepad_layout"] = PresentationGamepadInput.VALID_LAYOUTS[clampi(gamepad_layout_btn.selected, 0, 2)]
+	_refresh_gamepad_buttons()
 
 	s["audio_master_volume"] = audio_slider.value
 	s["audio_volume"] = audio_slider.value
@@ -478,6 +566,8 @@ func _on_setting_changed(_val = null) -> void:
 	s["audio_music_muted"] = music_mute_check.button_pressed
 	s["audio_sfx_muted"] = sfx_mute_check.button_pressed
 
+	if event_preview_btn != null:
+		s["event_preview_id"] = "new_year_lantern_festival" if event_preview_btn.selected == 1 else ""
 	s["language"] = "ru" if lang_btn.selected == 2 else ("uk" if lang_btn.selected == 1 else "en")
 
 	save_mgr.data["settings"] = s
@@ -485,7 +575,7 @@ func _on_setting_changed(_val = null) -> void:
 	settings_changed.emit()
 
 func is_listening_for_keybind() -> bool:
-	return not listening_action.is_empty()
+	return (not listening_action.is_empty()) or (not listening_gamepad_action.is_empty())
 
 func _begin_rebind(action: String) -> void:
 	listening_action = action
@@ -514,8 +604,59 @@ func _refresh_keybind_buttons() -> void:
 		else:
 			btn.text = PresentationAccessibility.keycode_label(int(merged.get(act, 0)))
 
+
+func _begin_gamepad_rebind(action: String) -> void:
+	listening_action = ""
+	listening_gamepad_action = action
+	_refresh_keybind_buttons()
+	_refresh_gamepad_buttons()
+
+func _on_reset_gamepad_bindings() -> void:
+	if save_mgr == null:
+		return
+	listening_gamepad_action = ""
+	var defaults := PresentationGamepadInput.default_gamepad_bindings()
+	PresentationGamepadInput.apply_gamepad_bindings(defaults)
+	save_mgr.data["settings"]["gamepad_bindings"] = defaults
+	save_mgr.save_profile()
+	_refresh_gamepad_buttons()
+	settings_changed.emit()
+
+func _refresh_gamepad_buttons() -> void:
+	if save_mgr == null:
+		return
+	var s: Dictionary = save_mgr.data.get("settings", {})
+	var saved_gp: Dictionary = s.get("gamepad_bindings", {})
+	var merged := PresentationGamepadInput.merge_gamepad_bindings(saved_gp)
+	var lay := PresentationGamepadInput.normalize_layout(str(s.get("gamepad_layout", "auto")))
+	var disp_lay := "xbox" if lay == "auto" else lay
+	for act in gamepad_buttons.keys():
+		var btn: Button = gamepad_buttons[act]
+		if act == listening_gamepad_action:
+			btn.text = "Press btn..."
+		else:
+			btn.text = PresentationGamepadInput.button_label(int(merged.get(act, 0)), disp_lay)
+
 func _input(event: InputEvent) -> void:
-	if not visible or listening_action.is_empty():
+	if not visible:
+		return
+	if not listening_gamepad_action.is_empty():
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			listening_gamepad_action = ""
+			_refresh_gamepad_buttons()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventJoypadButton and event.pressed:
+			var saved_gp: Dictionary = save_mgr.data.get("settings", {}).get("gamepad_bindings", {})
+			var updated_gp := PresentationGamepadInput.rebind_action(saved_gp, listening_gamepad_action, event.button_index)
+			save_mgr.data["settings"]["gamepad_bindings"] = updated_gp
+			save_mgr.save_profile()
+			listening_gamepad_action = ""
+			_refresh_gamepad_buttons()
+			settings_changed.emit()
+			get_viewport().set_input_as_handled()
+			return
+	if listening_action.is_empty():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:

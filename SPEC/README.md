@@ -55,3 +55,11 @@ These specifications govern all simulation logic, data authorship in `content/`,
 - **Lifetime Stats**: `sim/stats_tracker.gd` and `presentation/stats_modal.gd` with `Control` bar charts.
 - **Localization**: 3-locale parity across English (`en.json`), Ukrainian (`uk.json`), and Russian (`ru.json`).
 - **Android & Touch**: `presentation/touch_input.gd`, arm64 preset in `export_presets.cfg`, and CI APK build job.
+
+## Round 5 Systems
+- **Gamepad:** `presentation/gamepad_input.gd` (Xbox/PlayStation layouts, rebinding, virtual cursor, radial menu, modal focus)
+- **Local Co-op:** `sim/coop.gd` (Shared-screen 2P, Split Kibble / Shared Purse, deterministic replay hash, Co-op leaderboard & achievements)
+- **Seasonal Events:** `content/events/*.json`, `sim/seasonal_events.gd`, `presentation/event_modal.gd` (New Year Lantern Festival Dec 20–Jan 10, non-currency progress track)
+- **Boss Rush:** `content/rounds/boss_rush.json`, `sim/boss_rush.gd` (6-boss gauntlet, sim-tick splits, capped rewards)
+- **Daily Quests:** `content/daily_quests.json`, `sim/daily_quests.gd`, `presentation/daily_quests_modal.gd` (3 UTC-seeded quests/day, 1 reroll, 3/3 +1 Golden Bone)
+- **Custom Map Sharing:** `sim/custom_map_io.gd`, `presentation/custom_maps_modal.gd` (`.clowdermap` + `CLOWDERMAP1:` share codes, strict validation)

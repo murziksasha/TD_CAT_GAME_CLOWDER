@@ -184,11 +184,25 @@ func get_default_profile() -> Dictionary:
 			"high_contrast_path": false,
 			"reduce_flashing": false,
 			"keybindings": {},
+			"gamepad_bindings": {},
+			"gamepad_layout": "auto",
+			"event_preview_id": "",
 			"language": "en"
 		},
 		"expansion_runs": {
 			"alley_crawl": null,
 			"claimed_alley_crawl_results": []
+		},
+		"seasonal_events": {
+			"last_seen_unix_utc": 0,
+			"seasons": {}
+		},
+		"boss_rush_clears": [],
+		"daily_quests": {
+			"utc_date": "",
+			"rerolls_used": 0,
+			"all_bonus_claimed": false,
+			"slots": []
 		},
 		"current_match": null
 	}
@@ -322,6 +336,11 @@ func _migrate_profile_schema(loaded: Dictionary) -> Dictionary:
 		var rf := bool(merged["settings"].get("reduce_flashing", false)) or bool(merged["settings"].get("vfx_reduced", false))
 		merged["settings"]["reduce_flashing"] = rf
 		merged["settings"]["vfx_reduced"] = rf
+		var gpl := str(merged["settings"].get("gamepad_layout", "auto")).to_lower()
+		if not (gpl in ["auto", "xbox", "playstation"]):
+			merged["settings"]["gamepad_layout"] = "auto"
+		if not (merged["settings"].get("gamepad_bindings", {}) is Dictionary):
+			merged["settings"]["gamepad_bindings"] = {}
 		var cbm := str(merged["settings"].get("colorblind_mode", "none")).to_lower()
 		if not (cbm in ["none", "deuteranopia", "protanopia", "tritanopia"]):
 			merged["settings"]["colorblind_mode"] = "none"
@@ -865,3 +884,15 @@ func claim_daily_challenge(date_str: String = "") -> Dictionary:
 		"fishcoin": challenge["reward_fishcoin"],
 		"golden_bones": challenge["reward_golden_bones"]
 	}
+
+func grant_cosmetic(cosmetic_id: String) -> bool:
+	if cosmetic_id.is_empty():
+		return false
+	var eco: Dictionary = data.get("economy", {})
+	var owned: Array = eco.get("owned_shop_ids", [])
+	if not owned.has(cosmetic_id):
+		owned.append(cosmetic_id)
+		eco["owned_shop_ids"] = owned
+		data["economy"] = eco
+		return true
+	return false

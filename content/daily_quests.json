@@ -1,0 +1,103 @@
+{
+  "quests_per_day": 3,
+  "max_rerolls_per_day": 1,
+  "all_complete_golden_bones": 1,
+  "pool": [
+    {
+      "id": "pop_blast_500",
+      "title": "Blast Brigade",
+      "description": "Pop 500 mice with Blast damage.",
+      "event_key": "blast_pops",
+      "target": 500,
+      "fishcoin_reward": 50
+    },
+    {
+      "id": "win_max_4_cats",
+      "title": "Lean Clowder",
+      "description": "Win a match using at most 4 cats.",
+      "event_key": "won_max_4_cats",
+      "target": 1,
+      "fishcoin_reward": 60
+    },
+    {
+      "id": "trigger_synergies_10",
+      "title": "Purrfect Combo",
+      "description": "Trigger 10 cat synergies in combat.",
+      "event_key": "synergies_triggered",
+      "target": 10,
+      "fishcoin_reward": 45
+    },
+    {
+      "id": "clear_rounds_15",
+      "title": "Alley Patrol",
+      "description": "Clear 15 rounds across any mode.",
+      "event_key": "rounds_cleared",
+      "target": 15,
+      "fishcoin_reward": 35
+    },
+    {
+      "id": "pop_rats_5",
+      "title": "Rat Catcher",
+      "description": "Defeat 5 heavy Rats.",
+      "event_key": "rats_popped",
+      "target": 5,
+      "fishcoin_reward": 50
+    },
+    {
+      "id": "use_hero_ability_8",
+      "title": "Commander's Call",
+      "description": "Activate Hero abilities 8 times.",
+      "event_key": "hero_abilities_used",
+      "target": 8,
+      "fishcoin_reward": 40
+    },
+    {
+      "id": "upgrade_cats_10",
+      "title": "Sharp Claws",
+      "description": "Purchase 10 cat upgrades.",
+      "event_key": "upgrades_bought",
+      "target": 10,
+      "fishcoin_reward": 40
+    },
+    {
+      "id": "no_leak_rounds_5",
+      "title": "Clean Sheet",
+      "description": "Complete 5 rounds with zero leaks.",
+      "event_key": "no_leak_rounds",
+      "target": 5,
+      "fishcoin_reward": 45
+    },
+    {
+      "id": "earn_kibble_3000",
+      "title": "Kibble Magnate",
+      "description": "Earn 3,000 Kibble across matches.",
+      "event_key": "kibble_earned",
+      "target": 3000,
+      "fishcoin_reward": 40
+    },
+    {
+      "id": "pop_acid_300",
+      "title": "Alchemist's Brew",
+      "description": "Pop 300 mice with Acid damage.",
+      "event_key": "acid_pops",
+      "target": 300,
+      "fishcoin_reward": 50
+    },
+    {
+      "id": "place_honey_3",
+      "title": "Sweet Trap",
+      "description": "Deploy Honey 3 times.",
+      "event_key": "honey_placed",
+      "target": 3,
+      "fishcoin_reward": 40
+    },
+    {
+      "id": "win_sprint_1",
+      "title": "Quick Dash",
+      "description": "Win 1 Sprint mode match.",
+      "event_key": "sprint_wins",
+      "target": 1,
+      "fishcoin_reward": 55
+    }
+  ]
+}

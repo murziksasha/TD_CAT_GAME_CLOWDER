@@ -13,6 +13,9 @@ var map_revision: int = 1
 var mode: int = SimConstants.GameMode.SUNNY
 var modifier_id: String = ""
 var final_tick: int = 0
+var coop_enabled: bool = false
+var coop_kibble_mode: String = "split"
+var p2_hero_id: String = "duchess"
 var final_round: int = 0
 var victory: bool = false
 var favorite: bool = false
@@ -51,6 +54,9 @@ func to_dict() -> Dictionary:
 		"mode": mode,
 		"modifier": modifier_id,
 		"final_tick": final_tick,
+		"coop_enabled": coop_enabled,
+		"coop_kibble_mode": coop_kibble_mode,
+		"p2_hero_id": p2_hero_id,
 		"final_round": final_round,
 		"victory": victory,
 		"favorite": favorite,
@@ -66,6 +72,9 @@ func load_from_dict(data: Dictionary) -> void:
 	mode = int(data.get("mode", SimConstants.GameMode.SUNNY))
 	modifier_id = str(data.get("modifier", ""))
 	final_tick = int(data.get("final_tick", 0))
+	coop_enabled = bool(data.get("coop_enabled", false))
+	coop_kibble_mode = str(data.get("coop_kibble_mode", "split"))
+	p2_hero_id = str(data.get("p2_hero_id", "duchess"))
 	final_round = int(data.get("final_round", 0))
 	victory = bool(data.get("victory", false))
 	favorite = bool(data.get("favorite", false))
