@@ -16,25 +16,22 @@ const HEROES := [
 	{"id": "pebble", "name": "Sister Pebble", "role": "Cloister • Ward & Bless"}
 ]
 
-const TRICK_SLOTS := [
-	{"id": "tuna_strike", "name": "Tuna Strike"},
-	{"id": "night_lantern", "name": "Night Lantern"},
-	{"id": "catnip_frenzy", "name": "Catnip Frenzy"}
-]
-
 var save_mgr: SimSaveManager
 var cat_sprites: Dictionary = {}
 var localization: ClowderLocalization
+var tricks_catalog: Dictionary = {}
 var map_id: String = "sunny_gutter"
 var mode: int = SimConstants.GameMode.SUNNY
 var modifier_id: String = ""
 var selected_hero_id: String = "mittens"
-var selected_tricks: Array[String] = ["tuna_strike", "night_lantern", "catnip_frenzy"]
+var selected_tricks: Array[String] = []
 
 var header_lbl: Label
 var modifier_lbl: Label
 var hero_buttons: Dictionary = {}
 var trick_buttons: Array[Button] = []
+var trick_button_ids: Array[String] = []
+var tricks_grid: GridContainer
 var tricks_note_lbl: Label
 var insights_lbl: Label
 var insights_btn: Button
@@ -45,7 +42,17 @@ func setup(p_save_mgr: SimSaveManager, p_cat_sprites: Dictionary, p_localization
 	save_mgr = p_save_mgr
 	cat_sprites = p_cat_sprites
 	localization = p_localization
+	_load_tricks_catalog()
 	_build_ui()
+
+func _load_tricks_catalog() -> void:
+	if FileAccess.file_exists("res://content/tricks.json"):
+		var f := FileAccess.open("res://content/tricks.json", FileAccess.READ)
+		if f != null:
+			var parsed = JSON.parse_string(f.get_as_text())
+			f.close()
+			if parsed is Dictionary:
+				tricks_catalog = parsed.get("tricks", {})
 
 func open_for(p_map_id: String, p_mode: int, p_modifier: String = "") -> void:
 	map_id = p_map_id
@@ -66,14 +73,15 @@ func _get_icon(tex: Texture2D) -> Texture2D:
 	return tex
 
 func _build_ui() -> void:
-	custom_minimum_size = Vector2(760, 500)
-	offset_left = 260.0
-	offset_top = 110.0
-	offset_right = 1020.0
-	offset_bottom = 610.0
+	custom_minimum_size = Vector2(780, 540)
+	offset_left = 250.0
+	offset_top = 90.0
+	offset_right = 1030.0
+	offset_bottom = 630.0
+	add_theme_stylebox_override("panel", WoodTheme.panel_style())
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", 10)
 	add_child(vbox)
 
 	var top := HBoxContainer.new()
@@ -139,7 +147,7 @@ func _build_ui() -> void:
 		rl.text = h["role"]
 		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rl.add_theme_font_size_override("font_size", 10)
-		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rl.add_theme_color_override("font_color", Color(0.8, 0.78, 0.72))
 		rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hv.add_child(rl)
 
@@ -152,135 +160,168 @@ func _build_ui() -> void:
 
 	vbox.add_child(HSeparator.new())
 
-	# Tricks section
-	var tricks_wrap := VBoxContainer.new()
-	tricks_wrap.add_theme_constant_override("separation", 6)
-	vbox.add_child(tricks_wrap)
+	# All 8 Tricks gated by ownership & level
+	var tricks_panel := Control.new()
+	tricks_panel.custom_minimum_size = Vector2(0, 125)
+	vbox.add_child(tricks_panel)
+
+	var tv := VBoxContainer.new()
+	tv.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tv.add_theme_constant_override("separation", 6)
+	tricks_panel.add_child(tv)
+
+	var tricks_heading := Label.new()
+	tricks_heading.text = "Tricks (All 8 from Shop — Gated by Ownership & Level)"
+	tricks_heading.add_theme_font_size_override("font_size", 15)
+	tv.add_child(tricks_heading)
+
+	tricks_grid = GridContainer.new()
+	tricks_grid.columns = 4
+	tricks_grid.add_theme_constant_override("h_separation", 8)
+	tricks_grid.add_theme_constant_override("v_separation", 6)
+	tv.add_child(tricks_grid)
+
+	var t_keys := tricks_catalog.keys()
+	t_keys.sort()
+	for tid in t_keys:
+		var t_def: Dictionary = tricks_catalog[tid]
+		var tb := Button.new()
+		tb.custom_minimum_size = Vector2(160, 34)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.text = str(t_def.get("name", tid))
+		tb.pressed.connect(func(): _toggle_trick(tid))
+		tricks_grid.add_child(tb)
+		trick_buttons.append(tb)
+		trick_button_ids.append(tid)
 
 	tricks_note_lbl = Label.new()
-	tricks_note_lbl.text = "Tricks (3 Slots)"
-	tricks_note_lbl.add_theme_font_size_override("font_size", 15)
-	tricks_wrap.add_child(tricks_note_lbl)
+	tricks_note_lbl.add_theme_font_size_override("font_size", 12)
+	tricks_note_lbl.add_theme_color_override("font_color", Color(0.85, 0.80, 0.70))
+	tv.add_child(tricks_note_lbl)
 
-	var tricks_row := HBoxContainer.new()
-	tricks_row.add_theme_constant_override("separation", 8)
-	tricks_wrap.add_child(tricks_row)
+	strikethrough_overlay_tricks = ColorRect.new()
+	strikethrough_overlay_tricks.color = Color(0.85, 0.22, 0.18, 0.30)
+	strikethrough_overlay_tricks.set_anchors_preset(Control.PRESET_FULL_RECT)
+	strikethrough_overlay_tricks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strikethrough_overlay_tricks.visible = false
+	tricks_panel.add_child(strikethrough_overlay_tricks)
 
-	trick_buttons.clear()
-	for trk in TRICK_SLOTS:
-		var tb := Button.new()
-		tb.text = trk["name"]
-		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tb.custom_minimum_size = Vector2(0, 36)
-		tb.toggle_mode = true
-		tb.button_pressed = true
-		tricks_row.add_child(tb)
-		trick_buttons.append(tb)
+	# Insights summary
+	var ins_panel := Control.new()
+	ins_panel.custom_minimum_size = Vector2(0, 42)
+	vbox.add_child(ins_panel)
 
-	# Insights summary section
-	var ins_row := HBoxContainer.new()
-	ins_row.add_theme_constant_override("separation", 10)
-	vbox.add_child(ins_row)
+	var ih := HBoxContainer.new()
+	ih.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ins_panel.add_child(ih)
 
 	insights_lbl = Label.new()
-	insights_lbl.text = "Insights: 0 active"
 	insights_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	insights_lbl.add_theme_font_size_override("font_size", 14)
-	ins_row.add_child(insights_lbl)
-
+	ih.add_child(insights_lbl)
 	insights_btn = Button.new()
-	insights_btn.text = "Insights Enabled"
-	insights_btn.custom_minimum_size = Vector2(180, 34)
-	ins_row.add_child(insights_btn)
-
-	# Strikethrough lines shown on Bare Paw
-	strikethrough_overlay_tricks = ColorRect.new()
-	strikethrough_overlay_tricks.color = Color(0.95, 0.35, 0.28, 0.85)
-	strikethrough_overlay_tricks.custom_minimum_size = Vector2(0, 2)
-	strikethrough_overlay_tricks.visible = false
-	tricks_note_lbl.add_child(strikethrough_overlay_tricks)
-	strikethrough_overlay_tricks.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
-	strikethrough_overlay_tricks.offset_top = 10
-	strikethrough_overlay_tricks.offset_bottom = 12
+	insights_btn.text = "Insights"
+	insights_btn.custom_minimum_size = Vector2(110, 32)
+	ih.add_child(insights_btn)
 
 	strikethrough_overlay_insights = ColorRect.new()
-	strikethrough_overlay_insights.color = Color(0.95, 0.35, 0.28, 0.85)
-	strikethrough_overlay_insights.custom_minimum_size = Vector2(0, 2)
+	strikethrough_overlay_insights.color = Color(0.85, 0.22, 0.18, 0.30)
+	strikethrough_overlay_insights.set_anchors_preset(Control.PRESET_FULL_RECT)
+	strikethrough_overlay_insights.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strikethrough_overlay_insights.visible = false
-	insights_lbl.add_child(strikethrough_overlay_insights)
-	strikethrough_overlay_insights.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
-	strikethrough_overlay_insights.offset_top = 10
-	strikethrough_overlay_insights.offset_bottom = 12
+	ins_panel.add_child(strikethrough_overlay_insights)
 
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_child(spacer)
-
-	var go_btn := Button.new()
-	go_btn.text = "Start Match"
-	go_btn.custom_minimum_size = Vector2(240, 44)
-	go_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	go_btn.add_theme_color_override("font_color", Color(0.45, 0.96, 0.48))
-	go_btn.pressed.connect(func():
+	# Start Match button
+	var start_btn := Button.new()
+	start_btn.text = "Start Match"
+	start_btn.custom_minimum_size = Vector2(0, 44)
+	start_btn.add_theme_color_override("font_color", Color(0.45, 0.98, 0.52))
+	start_btn.pressed.connect(func():
 		visible = false
-		start_match.emit(map_id, mode, selected_hero_id, selected_tricks, modifier_id)
+		var out_tricks: Array[String] = []
+		if mode != SimConstants.GameMode.BARE_PAW:
+			for tid in selected_tricks:
+				out_tricks.append(tid)
+		start_match.emit(map_id, mode, selected_hero_id, out_tricks, modifier_id)
 	)
-	vbox.add_child(go_btn)
+	vbox.add_child(start_btn)
+
+func _max_trick_slots() -> int:
+	if save_mgr == null:
+		return 3
+	return maxi(1, int(save_mgr.data.get("trick_slots", 0))) if int(save_mgr.data.get("trick_slots", 0)) > 0 else 2
+
+func _toggle_trick(tid: String) -> void:
+	if mode == SimConstants.GameMode.BARE_PAW:
+		return
+	if selected_tricks.has(tid):
+		selected_tricks.erase(tid)
+	else:
+		var cap := _max_trick_slots()
+		if selected_tricks.size() >= cap:
+			selected_tricks.pop_front()
+		selected_tricks.append(tid)
+	refresh()
 
 func refresh() -> void:
 	var mode_names := {
 		SimConstants.GameMode.SUNNY: "Sunny",
+		SimConstants.GameMode.SPRINT: "Sprint (18R)",
 		SimConstants.GameMode.ALLEY: "Alley",
 		SimConstants.GameMode.NIGHT: "Night",
 		SimConstants.GameMode.LAST_WHISKER: "Last Whisker",
-		SimConstants.GameMode.BARE_PAW: "Bare Paw",
-		5: "Testing Lab",
-		6: "Alley Crawl"
+		SimConstants.GameMode.BARE_PAW: "Bare Paw"
 	}
-	if header_lbl != null:
-		header_lbl.text = "%s — %s" % [map_id.capitalize().replace("_", " "), mode_names.get(mode, "Sunny")]
-	if modifier_lbl != null:
-		if modifier_id == "":
-			modifier_lbl.text = _tx("modifier.off", "Off")
-		else:
-			var mod_name := _tx("modifier.%s" % modifier_id, modifier_id.capitalize().replace("_", " "))
-			var mod_rule := _tx("modifier.%s.rule" % modifier_id, "")
-			modifier_lbl.text = mod_name if mod_rule == "" else "%s — %s" % [mod_name, mod_rule]
+	header_lbl.text = "Loadout — %s (%s)" % [map_id.replace("_", " ").capitalize(), mode_names.get(mode, "Alley")]
+	modifier_lbl.text = ("Active Modifier: " + modifier_id.replace("_", " ").capitalize()) if not modifier_id.is_empty() else ""
 
+	var unlocked_heroes: Array = save_mgr.data.get("unlocked_heroes", ["mittens"]) if save_mgr != null else ["mittens"]
 	for hid in hero_buttons.keys():
-		var hb: Button = hero_buttons[hid]
-		var active: bool = (hid == selected_hero_id)
-		hb.add_theme_stylebox_override("normal", WoodTheme.card_style(active))
+		var btn: Button = hero_buttons[hid]
+		var unlocked: bool = unlocked_heroes.has(hid) or hid == "mittens"
+		btn.disabled = not unlocked
+		btn.modulate = Color(1.0, 0.94, 0.65) if hid == selected_hero_id else (Color.WHITE if unlocked else Color(0.55, 0.55, 0.55))
 
-	# Bare Paw law: read from mode/sim flags (Bare Paw disables Insights, Tricks, Selling, Continues)
-	var bare_paw := (mode == SimConstants.GameMode.BARE_PAW)
-	var bought_insights: Array = save_mgr.data.get("account", {}).get("insight_purchases", []) if save_mgr != null else []
-
-	for tb in trick_buttons:
-		tb.disabled = bare_paw
-		if bare_paw:
-			tb.button_pressed = false
-			tb.add_theme_color_override("font_color", Color(0.65, 0.55, 0.50))
-		else:
-			tb.button_pressed = true
-			tb.add_theme_color_override("font_color", Color(1.0, 0.95, 0.86))
-
-	if tricks_note_lbl != null:
-		tricks_note_lbl.text = "Tricks — Disabled in Bare Paw" if bare_paw else "Tricks (3 Slots)"
-		tricks_note_lbl.add_theme_color_override("font_color", Color(0.85, 0.48, 0.42) if bare_paw else Color(1.0, 0.95, 0.86))
-	if strikethrough_overlay_tricks != null:
-		strikethrough_overlay_tricks.visible = bare_paw
-
-	if insights_lbl != null:
-		insights_lbl.text = "Insights (%d owned) — Disabled in Bare Paw" % bought_insights.size() if bare_paw else "Insights: %d passive nodes active" % bought_insights.size()
-		insights_lbl.add_theme_color_override("font_color", Color(0.85, 0.48, 0.42) if bare_paw else Color(1.0, 0.95, 0.86))
+	var is_bare_paw := (mode == SimConstants.GameMode.BARE_PAW)
+	strikethrough_overlay_tricks.visible = is_bare_paw
+	strikethrough_overlay_insights.visible = is_bare_paw
 	if insights_btn != null:
-		insights_btn.disabled = bare_paw
-		insights_btn.text = "Disabled (Bare Paw)" if bare_paw else "Active (%d)" % bought_insights.size()
-	if strikethrough_overlay_insights != null:
-		strikethrough_overlay_insights.visible = bare_paw
+		insights_btn.disabled = is_bare_paw
 
-func _tx(key: String, fallback: String) -> String:
-	if localization != null:
-		return localization.text(key, fallback)
-	return fallback
+	var acc_lvl := int(save_mgr.data.get("account", {}).get("level", 1)) if save_mgr != null else 1
+	var owned_count := 0
+	for idx in range(trick_buttons.size()):
+		var tid: String = trick_button_ids[idx]
+		var tb: Button = trick_buttons[idx]
+		var t_def: Dictionary = tricks_catalog.get(tid, {})
+		var t_name := str(t_def.get("name", tid))
+		var min_lvl := int(t_def.get("min_level", 1))
+		var owned := save_mgr.is_item_owned(tid) if save_mgr != null else false
+		var level_ok := acc_lvl >= min_lvl
+		if owned:
+			owned_count += 1
+		var usable := (not is_bare_paw) and owned and level_ok
+		tb.disabled = not usable
+		if selected_tricks.has(tid) and not usable:
+			selected_tricks.erase(tid)
+		if selected_tricks.has(tid):
+			tb.text = "✓ " + t_name
+			tb.modulate = Color(0.55, 0.98, 0.62)
+		elif not owned:
+			tb.text = t_name + " (Shop)"
+			tb.modulate = Color(0.62, 0.62, 0.62)
+		elif not level_ok:
+			tb.text = "%s (Lv%d)" % [t_name, min_lvl]
+			tb.modulate = Color(0.75, 0.62, 0.55)
+		else:
+			tb.text = t_name
+			tb.modulate = Color.WHITE
+
+	if is_bare_paw:
+		tricks_note_lbl.text = "Bare Paw disables all Tricks, Insights, Continues, and Selling."
+	else:
+		tricks_note_lbl.text = "Equipped: %d / %d slots  |  Owned Tricks: %d / %d" % [
+			selected_tricks.size(), _max_trick_slots(), owned_count, trick_buttons.size()
+		]
+
+	var ins_count := (save_mgr.data.get("account", {}).get("insight_purchases", []) as Array).size() if save_mgr != null else 0
+	insights_lbl.text = "Insights: Disabled in Bare Paw" if is_bare_paw else ("Active Insights: %d perk(s)" % ins_count)

@@ -135,3 +135,22 @@ $$\text{Mastery XP} = \text{damageDealtByThisCatType} \times 0.15 \times \text{m
 | **9** | 16,000 | Complete feat card pool unlocked. |
 | **10** | 23,000 | Non-stat Gold Mastery Frame cosmetic; enables Alpha Cat synthesis (post-v1). |
 
+---
+
+## Gameplay Overhaul Additions (Daily Golden Bones, Bonuses & 3-Star Maps)
+
+- **Daily Play Rewards (`sim/daily_rewards.gd`, `content/daily_rewards.json`)**:
+  - Uses existing **Golden Bones** (no third currency). Earned after completing 5 rounds today or the Daily Challenge today.
+  - 7-day streak payouts: `[1, 1, 2, 1, 2, 2, 5]` Golden Bones (14/week). 1 Streak Freeze earned per 7 consecutive days (capped at 2). Missing beyond freezes resets streak to 0 while preserving all earned Golden Bones.
+  - 28-day cumulative milestone awards an exclusive milestone cosmetic (or +10 Golden Bones if already owned).
+  - Anti-tamper UTC day boundary (`utc_ts` injected from presentation): refuses clock rollback (`utc_ts < latest_seen_utc - 60`) and grants no missed-day backlog. Claim + save execute atomically with rollback on write failure.
+- **In-Match Economy Bonuses (`sim/economy.gd`, `sim/match.gd`)**:
+  - **No-Leak Round Bonus**: `+(10 + round)` Kibble on leak-free rounds (0 in Bare Paw).
+  - **Capped Saved-Kibble Interest**: 3% of unspent Kibble at round end, capped at `+75` Kibble/round (disabled in Bare Paw).
+  - **Boss Bounty**: Bonus Kibble when popping a Rat boss (`ironback_captain: 45`, `burrow: 60`, `bristle: 90`, `monarch: 150`, `dusk: 180`, `matriarch: 300`).
+  - **Golden Courier Mouse**: Spawns deterministically every 9th round; causes 0 life loss on escape and bursts into `80 + 4 * round` Kibble when popped.
+  - **Post-Round Kibble Breakdown**: Per-round Kibble sources (`pops`, `round_bonus`, `no_leak_bonus`, `interest`, `bounty`, `income_cats`) are tracked and surfaced as a compact HUD toast.
+- **Defeat Consolation & 3-Star Map Ratings (`sim/stars.gd`, `sim/save_manager.gd`)**:
+  - Reaching Round 10+ (or Round 9+ in Sprint) on defeat grants `min(40, 10 + floor(round / 5) * 3)` consolation Fishcoin.
+  - Every map tracks 0–3 stars alongside medals (Star 1: Win; Star 2: `>= 80%` starting lives left; Star 3: Map-specific objective). Each newly earned star grants `+25` Fishcoin once.
+  - Backup `.bak` recovery automatically restores verified saves if the primary file is missing, corrupt, or fails SHA-256 verification.

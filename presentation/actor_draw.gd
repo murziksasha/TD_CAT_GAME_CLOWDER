@@ -1,10 +1,12 @@
 class_name ActorDraw
 extends RefCounted
 
+const CosmeticOverlay = preload("res://presentation/cosmetic_overlay.gd")
+
 const CAT_COLORS := {
 	"pip": Color("e67d22"), "nibs": Color("343c47"), "pudding": Color("d9ecf7"),
 	"biscuit": Color("d0692c"), "sable": Color("252b31"), "nim": Color("9a55b5"),
-	"goldie": Color("f2a23a"), "miso": Color("94705d"), "marlow": Color("3d8f9c"), "bub": Color("6f9f4d"), "mittens": Color("5c6b7d"),
+	"goldie": Color("f2a23a"), "miso": Color("94705d"), "marlow": Color("3d8f9c"), "bub": Color("6f9f4d"), "honey": Color("eab342"), "mittens": Color("5c6b7d"),
 	"duchess": Color("9b59b6"), "baron": Color("c0392b"), "pebble": Color("27ae60")
 }
 const COAT_COLORS := {
@@ -18,6 +20,21 @@ var attacks: Dictionary = {}
 var child_scales: Dictionary = {}
 var between_rounds_timer := 0.0
 var was_in_round := false
+var equipped_cosmetics: Dictionary = {}
+var hit_flashes: Dictionary = {}
+var tower_springs: Dictionary = {}
+var match_end_state: String = "" # "", "victory", "defeat"
+
+func trigger_tower_spring(tower_id: int) -> void:
+	tower_springs[tower_id] = 0.28
+
+func note_hit_flash(unit_id: int) -> void:
+	if unit_id < 0:
+		return
+	var entry: Dictionary = hit_flashes.get(unit_id, {"timer": 0.0, "cooldown": 0.0})
+	if float(entry.get("cooldown", 0.0)) > 0.0:
+		return
+	hit_flashes[unit_id] = {"timer": 0.08, "cooldown": 0.12}
 
 func advance(delta: float) -> void:
 	time += delta
@@ -25,6 +42,18 @@ func advance(delta: float) -> void:
 		attacks[key].age += delta
 		if attacks[key].age > 0.38:
 			attacks.erase(key)
+	for uid in hit_flashes.keys():
+		var hf: Dictionary = hit_flashes[uid]
+		hf["timer"] = maxf(0.0, float(hf["timer"]) - delta)
+		hf["cooldown"] = maxf(0.0, float(hf["cooldown"]) - delta)
+		if float(hf["timer"]) <= 0.0 and float(hf["cooldown"]) <= 0.0:
+			hit_flashes.erase(uid)
+		else:
+			hit_flashes[uid] = hf
+	for tid in tower_springs.keys():
+		tower_springs[tid] = float(tower_springs[tid]) - delta
+		if float(tower_springs[tid]) <= 0.0:
+			tower_springs.erase(tid)
 	for key in child_scales.keys():
 		child_scales[key] -= delta
 		if child_scales[key] <= 0.0:
@@ -37,6 +66,10 @@ func note(event: Dictionary) -> void:
 			"target_x": float(event.get("target_x", 99999.0)),
 			"target_y": float(event.get("target_y", 0.0))
 		}
+	elif event.get("type", "") == "hit":
+		note_hit_flash(int(event.get("unit_id", event.get("id", -1))))
+	elif event.get("type", "") == "upgrade":
+		trigger_tower_spring(int(event.get("tower_id", -1)))
 	elif event.get("type", "") == "child":
 		child_scales[int(event.get("id", -1))] = 0.27
 
@@ -66,6 +99,15 @@ func draw_actors(canvas: CanvasItem, sim, displayed_s: Dictionary, selected_towe
 	_draw_projectiles(canvas, sim)
 
 func _draw_tower(canvas: CanvasItem, tower, selected: bool, cats: Dictionary, in_round: bool) -> void:
+	var slots := CosmeticOverlay.resolve_cat_slots(equipped_cosmetics, str(tower.cat_id))
+	CosmeticOverlay.draw_base_overlay(canvas, tower.position, float(tower.footprint_radius), str(slots.get("base", "")), time)
+	var spring_left := float(tower_springs.get(tower.instance_id, 0.0))
+	var spring_scale := 1.0 + sin((spring_left / 0.28) * PI) * 0.22 if spring_left > 0.0 else 1.0
+	var end_y_off := 0.0
+	if match_end_state == "victory":
+		end_y_off = -absf(sin(time * 7.0 + float(tower.instance_id))) * 9.0
+	elif match_end_state == "defeat":
+		end_y_off = 4.0
 	if selected:
 		canvas.draw_circle(tower.position, tower.range_radius, Color(CAT_COLORS.get(tower.cat_id, Color.WHITE), 0.08))
 		canvas.draw_arc(tower.position, tower.range_radius, 0, TAU, 48, Color("ffd763"), 2.0)
@@ -78,6 +120,7 @@ func _draw_tower(canvas: CanvasItem, tower, selected: bool, cats: Dictionary, in
 	if cats.get(tower.cat_id) == null:
 		canvas.draw_circle(tower.position, tower.footprint_radius, CAT_COLORS.get(tower.cat_id, Color("d88b42")))
 	_draw_ornament(canvas, tower)
+	CosmeticOverlay.draw_cat_overlays(canvas, tower.position + Vector2(0, end_y_off), float(tower.footprint_radius) * spring_scale, slots, time)
 
 	# Co-op Player indicator bead
 	var owner_id: int = int(tower.owner_id) if "owner_id" in tower else 1
@@ -177,6 +220,9 @@ func _draw_hero(canvas: CanvasItem, hero, selected: bool, cats: Dictionary) -> v
 		var initial: String = hero.id.substr(0, 1).to_upper()
 		canvas.draw_string(ThemeDB.fallback_font, hero.position + Vector2(-6, 5), initial, HORIZONTAL_ALIGNMENT_CENTER, 12, 14, Color.WHITE)
 
+	var h_slots := CosmeticOverlay.resolve_cat_slots(equipped_cosmetics, str(hero.id))
+	CosmeticOverlay.draw_base_overlay(canvas, hero.position, 24.0, str(h_slots.get("base", "")), time)
+	CosmeticOverlay.draw_cat_overlays(canvas, hero.position, 24.0, h_slots, time)
 	canvas.draw_string(ThemeDB.fallback_font, hero.position + Vector2(-17, -43), "LV %d" % hero.level, HORIZONTAL_ALIGNMENT_CENTER, 34, 12, Color("ffe275"))
 	var cd1_total := float(hero.hero_data.get("active_abilities", {}).get("ability_1", {}).get("cooldown", 1.0))
 	var cd2_total := float(hero.hero_data.get("active_abilities", {}).get("ability_2", {}).get("cooldown", 1.0))
@@ -237,6 +283,19 @@ func _draw_mouse(canvas: CanvasItem, pos: Vector2, unit, mice: Dictionary, flip:
 		# Stone slab rim
 		canvas.draw_line(pos + Vector2(-6, -4), pos + Vector2(6, -4), Color(0.45, 0.52, 0.58, 0.7), 2.0)
 
+	if float(hit_flashes.get(unit.id, {}).get("timer", 0.0)) > 0.0:
+		canvas.draw_circle(pos, 14.0 if not unit.is_rat else 38.0, Color(1.0, 1.0, 1.0, 0.55))
+	if str(unit.special_role) == "golden_courier":
+		canvas.draw_arc(pos, 15.0, 0.0, TAU, 18, Color(1.0, 0.88, 0.22, 0.95), 2.5)
+	elif str(unit.special_role) == "healer":
+		canvas.draw_arc(pos, 14.0, 0.0, TAU, 16, Color(0.35, 0.95, 0.45, 0.85), 2.0)
+		canvas.draw_line(pos + Vector2(-4, -14), pos + Vector2(4, -14), Color(0.35, 0.95, 0.45), 2.2)
+		canvas.draw_line(pos + Vector2(0, -18), pos + Vector2(0, -10), Color(0.35, 0.95, 0.45), 2.2)
+	elif str(unit.special_role) == "banner":
+		canvas.draw_line(pos + Vector2(6, -4), pos + Vector2(6, -24), Color(0.85, 0.68, 0.35), 2.0)
+		canvas.draw_colored_polygon(PackedVector2Array([pos + Vector2(6, -24), pos + Vector2(18, -20), pos + Vector2(6, -15)]), Color(0.95, 0.26, 0.22))
+	elif str(unit.special_role) == "shield":
+		canvas.draw_arc(pos, 16.0, PI * 0.6, PI * 1.4, 14, Color(0.45, 0.78, 0.98, 0.95), 3.0)
 	_draw_status(canvas, pos, unit.status, unit.unit_type)
 
 func _draw_rat(canvas: CanvasItem, pos: Vector2, unit, rats: Dictionary, flip: bool) -> void:

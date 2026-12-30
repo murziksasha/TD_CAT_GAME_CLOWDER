@@ -7,6 +7,7 @@ const WoodTheme = preload("res://presentation/wood_theme.gd")
 
 signal play_pressed
 signal build_alley_pressed
+signal daily_rewards_pressed
 signal almanac_pressed
 signal insights_pressed
 signal shop_pressed
@@ -16,6 +17,7 @@ signal leaderboard_pressed
 signal coop_pressed
 
 var build_btn: Button
+var daily_btn: Button
 var level_lbl: Label
 var xp_bar: ProgressBar
 var fishcoin_lbl: Label
@@ -31,17 +33,13 @@ func setup(save_mgr: SimSaveManager, p_prop_sprites: Dictionary = {}) -> void:
 func _draw() -> void:
 	# Illustrated alley backdrop from the Stage 2 prop language
 	draw_rect(Rect2(0, 0, size.x, size.y), Color(0.11, 0.08, 0.07, 0.96))
-	# Warm twilight horizon band
 	draw_rect(Rect2(0, size.y * 0.48, size.x, size.y * 0.52), Color(0.16, 0.11, 0.08, 0.95))
-	# Cobble street silhouette along bottom
 	draw_rect(Rect2(0, size.y * 0.72, size.x, size.y * 0.28), Color(0.24, 0.17, 0.12))
 	draw_line(Vector2(0, size.y * 0.72), Vector2(size.x, size.y * 0.72), Color(0.93, 0.72, 0.32, 0.45), 3.0)
 
-	# Warm lantern glow pools
 	draw_circle(Vector2(210, 420), 110, Color(0.96, 0.68, 0.28, 0.12))
 	draw_circle(Vector2(size.x - 210, 420), 110, Color(0.96, 0.68, 0.28, 0.12))
 
-	# Stage 2 props flanking the central wood menu column
 	_draw_backdrop_prop("stoop", Vector2(140, 500), 180.0)
 	_draw_backdrop_prop("awning", Vector2(210, 320), 155.0)
 	_draw_backdrop_prop("lantern", Vector2(290, 460), 115.0)
@@ -63,30 +61,30 @@ func _build_ui() -> void:
 
 	var frame_panel := PanelContainer.new()
 	frame_panel.set_anchors_preset(PRESET_CENTER)
-	frame_panel.custom_minimum_size = Vector2(500, 660)
+	frame_panel.custom_minimum_size = Vector2(500, 690)
 	frame_panel.offset_left = -250.0
-	frame_panel.offset_top = -330.0
+	frame_panel.offset_top = -345.0
 	frame_panel.offset_right = 250.0
-	frame_panel.offset_bottom = 330.0
+	frame_panel.offset_bottom = 345.0
 	frame_panel.add_theme_stylebox_override("panel", WoodTheme.panel_style())
 	add_child(frame_panel)
 
 	var center_vbox := VBoxContainer.new()
-	center_vbox.add_theme_constant_override("separation", 11)
+	center_vbox.add_theme_constant_override("separation", 9)
 	frame_panel.add_child(center_vbox)
 
 	# Title Banner
 	var title_lbl := Label.new()
 	title_lbl.text = "CLOWDER"
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_size_override("font_size", 42)
+	title_lbl.add_theme_font_size_override("font_size", 40)
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	center_vbox.add_child(title_lbl)
 
 	var subtitle_lbl := Label.new()
 	subtitle_lbl.text = "Alley Siege — Defense of the Warrens"
 	subtitle_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle_lbl.add_theme_font_size_override("font_size", 15)
+	subtitle_lbl.add_theme_font_size_override("font_size", 14)
 	subtitle_lbl.add_theme_color_override("font_color", Color(0.86, 0.76, 0.62))
 	center_vbox.add_child(subtitle_lbl)
 
@@ -132,6 +130,10 @@ func _build_ui() -> void:
 		play_pressed.emit()
 	, Color(0.42, 0.95, 0.48))
 
+	daily_btn = _add_menu_btn(center_vbox, "Daily Golden Bones & Challenge", func():
+		daily_rewards_pressed.emit()
+	, Color(1.0, 0.88, 0.35))
+
 	build_btn = _add_menu_btn(center_vbox, "Build an Alley", func():
 		visible = false
 		build_alley_pressed.emit()
@@ -149,7 +151,7 @@ func _build_ui() -> void:
 		shop_pressed.emit()
 	)
 
-	_add_menu_btn(center_vbox, "Collector's Vault", func():
+	_add_menu_btn(center_vbox, "Royal Boutique (Vault)", func():
 		prestige_shop_pressed.emit()
 	, Color(1.0, 0.82, 0.28))
 
@@ -168,7 +170,7 @@ func _build_ui() -> void:
 func _add_menu_btn(container: VBoxContainer, label_text: String, on_click: Callable, color_override: Color = Color.WHITE) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
-	btn.custom_minimum_size = Vector2(400, 40)
+	btn.custom_minimum_size = Vector2(400, 36)
 	btn.pressed.connect(on_click)
 	if color_override != Color.WHITE:
 		btn.add_theme_color_override("font_color", color_override)

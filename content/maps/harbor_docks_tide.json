@@ -1,0 +1,110 @@
+{
+  "id": "harbor_docks_tide",
+  "name": "Harbor Docks (Tide)",
+  "map_revision": 2,
+  "ward": "harbor",
+  "band": "A",
+  "difficulty": "advanced",
+  "shape": "harbor_bend",
+  "path_width": 40,
+  "path_length": 1000,
+  "family": "expansion",
+  "lesson": "Rising harbor tides cycle water basins; lifted cats refund 100% of total Kibble spent.",
+  "hint": "Marlow thrives in the tidal basins while land cats hold the timber pier corner.",
+  "star_objective": {
+    "type": "no_sell",
+    "desc": "Win without selling any cat"
+  },
+  "paths": [
+    {
+      "id": "pier_route",
+      "points": [
+        {
+          "x": 40,
+          "y": 160
+        },
+        {
+          "x": 440,
+          "y": 160
+        },
+        {
+          "x": 440,
+          "y": 460
+        },
+        {
+          "x": 740,
+          "y": 460
+        }
+      ]
+    }
+  ],
+  "placement_zones": {
+    "land": [
+      {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
+      }
+    ],
+    "water": [
+      {
+        "x": 240,
+        "y": 310,
+        "radius": 55
+      },
+      {
+        "x": 620,
+        "y": 260,
+        "radius": 55
+      }
+    ],
+    "perches": [
+      {
+        "x": 560,
+        "y": 390,
+        "radius": 30
+      }
+    ]
+  },
+  "sight_blockers": [],
+  "obstacles": [
+    {
+      "id": "harbor_docks_tide_small",
+      "base": {
+        "x": 1050,
+        "y": 540,
+        "width": 52,
+        "height": 40
+      },
+      "style": "crates",
+      "cost": 50
+    },
+    {
+      "id": "harbor_docks_tide_medium",
+      "base": {
+        "x": 920,
+        "y": 80,
+        "width": 68,
+        "height": 52
+      },
+      "style": "baskets",
+      "cost": 100
+    },
+    {
+      "id": "harbor_docks_tide_large",
+      "base": {
+        "x": 920,
+        "y": 600,
+        "width": 86,
+        "height": 64
+      },
+      "style": "debris",
+      "cost": 150
+    }
+  ],
+  "verbs": {
+    "tide_cycle": 3,
+    "ambient": "water"
+  }
+}

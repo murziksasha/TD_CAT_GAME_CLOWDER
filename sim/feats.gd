@@ -2,6 +2,7 @@
 class_name SimFeats
 extends RefCounted
 
+const SimSynergies = preload("res://sim/synergies.gd")
 const THRESHOLD_I: int = 100
 const THRESHOLD_II: int = 350
 const THRESHOLD_III: int = 900
@@ -106,9 +107,14 @@ static func generate_feat_offer(
 	feat_rank: int,
 	path_bits: int,
 	reroll_count: int,
-	cat_id: String = ""
+	cat_id: String = "",
+	board_cat_ids: Array[String] = []
 ) -> Array[Dictionary]:
-	var seed_val = (match_seed * 31 + cat_instance_id * 17 + feat_rank * 7 + path_bits * 13 + reroll_count * 101) & 0x7FFFFFFF
+	var duo_cards := SimSynergies.get_duo_feats_for_board(cat_id, board_cat_ids)
+	var duo_hash := 0
+	for dc in duo_cards:
+		duo_hash = (duo_hash * 31 + str(dc.get("id", "")).hash()) & 0x7FFFFFFF
+	var seed_val = (match_seed * 31 + cat_instance_id * 17 + feat_rank * 7 + path_bits * 13 + reroll_count * 101 + duo_hash) & 0x7FFFFFFF
 	var rng = RandomNumberGenerator.new()
 	rng.seed = seed_val
 	
@@ -133,6 +139,10 @@ static func generate_feat_offer(
 			if req_path == "" or path_tiers.get(req_path, 0) >= min_tier:
 				pool.append(card)
 	
+	# Duo Feat cards when complementary cats share the board
+	for dc in duo_cards:
+		pool.append(dc)
+
 	# Shuffle / weighted pick 3 unique cards
 	var picked: Array[Dictionary] = []
 	var available = pool.duplicate()

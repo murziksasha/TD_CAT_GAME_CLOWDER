@@ -3,6 +3,7 @@ class_name SimMatch
 extends RefCounted
 
 const SimConstants = preload("res://sim/constants.gd")
+const SimSynergies = preload("res://sim/synergies.gd")
 const SimEconomy = preload("res://sim/economy.gd")
 const SimReplay = preload("res://sim/replay.gd")
 const SimTower = preload("res://sim/tower.gd")
@@ -67,6 +68,18 @@ var expansion_effects: Dictionary = {}
 var tricks_data: Dictionary = {}
 var trick_cooldowns: Dictionary = {}
 var lantern_reveal_time: float = 0.0
+var round_kibble_breakdown: Dictionary = {"pops": 0, "round_bonus": 0, "no_leak_bonus": 0, "interest": 0, "bounty": 0, "income_cats": 0}
+var last_round_kibble_breakdown: Dictionary = {}
+var round_leaks: int = 0
+var no_leak_streak: int = 0
+var best_no_leak_streak: int = 0
+var sells_count: int = 0
+var tricks_used_count: int = 0
+var max_cats_placed: int = 0
+var total_kibble_spent: int = 0
+var synergy_triggers_count: int = 0
+var boss_phase_callout: String = ""
+var boss_phase_callout_timer: float = 0.0
 var catnip_frenzy_time: float = 0.0
 
 # Loaded data repositories
@@ -123,6 +136,9 @@ func setup(
 		SimConstants.GameMode.SUNNY:
 			lives = 200
 			max_rounds = 40
+		SimConstants.GameMode.SPRINT:
+			lives = 120
+			max_rounds = 18
 		SimConstants.GameMode.ALLEY:
 			lives = 150
 			max_rounds = 60
@@ -460,6 +476,8 @@ func place_tower(cat_id: String, pos: Vector2, owner_id: int = 1) -> SimTower:
 	_update_aura_buffs()
 	_note_presentation("place", {"id": tower.instance_id, "cat": cat_id, "x": pos.x, "y": pos.y, "owner_id": owner_id})
 	
+	max_cats_placed = maxi(max_cats_placed, towers.size())
+	total_kibble_spent += price
 	replay.log_action(tick_counter, "place_tower", {"cat_id": cat_id, "pos": [pos.x, pos.y], "owner_id": owner_id})
 	return tower
 
@@ -515,6 +533,7 @@ func upgrade_tower(tower: SimTower, path_key: String) -> bool:
 	tower.apply_upgrade(path_key, price)
 	_update_aura_buffs()
 	_note_presentation("upgrade", {"id": tower.instance_id, "path": path_key, "tier": tower.tiers.get(path_key, 0)})
+	total_kibble_spent += int(check.get("price", 0))
 	replay.log_action(tick_counter, "upgrade_tower", {"tower_id": tower.instance_id, "path": path_key})
 	return true
 
@@ -522,6 +541,7 @@ func sell_tower(tower: SimTower) -> int:
 	if not economy.allow_selling:
 		return 0
 	var refund = economy.refund_sell(tower.total_spent)
+	sells_count += 1
 	_remove_tower_side_effects(tower)
 	towers.erase(tower)
 	_update_aura_buffs()
@@ -779,6 +799,8 @@ func start_next_round() -> bool:
 	current_round += 1
 	round_in_progress = true
 	pending_spawns.clear()
+	round_kibble_breakdown = {"pops": 0, "round_bonus": 0, "no_leak_bonus": 0, "interest": 0, "bounty": 0, "income_cats": 0}
+	round_leaks = 0
 	for tower in towers:
 		tower.midas_kibble_this_round = 0
 		tower.midas_fraction = 0.0
@@ -826,6 +848,13 @@ func start_next_round() -> bool:
 			cur_delay += spacing
 			spawn_seq_idx += 1
 			
+	# Deterministic Rare Golden Courier Mouse on every 9th round
+	if current_round >= 9 and current_round % 9 == 0:
+		var courier_path: int = int(active_paths[0]) if not active_paths.is_empty() else 0
+		pending_spawns.append({
+			"delay": maxf(1.5, cur_delay * 0.45),
+			"config": {"coat": "rust", "special_role": "golden_courier", "path_index": courier_path}
+		})
 	replay.log_action(tick_counter, "start_round", {"round": current_round})
 	return true
 
@@ -862,6 +891,13 @@ func spawn_unit(config: Dictionary, path_s: float = 0.0) -> SimUnit:
 		u.layer_hp = u.body_hp
 		u.max_layer_hp = u.body_hp
 		
+	var srole := str(config.get("special_role", ""))
+	if not srole.is_empty():
+		u.special_role = srole
+		if srole == "golden_courier":
+			u.base_speed *= 1.35
+			u.layer_hp = maxi(4, int(current_round / 3))
+			u.max_layer_hp = u.layer_hp
 	u.path_index = int(config.get("path_index", 0))
 	if u.path_index >= 0 and u.path_index < paths.size():
 		u.path_id = paths[u.path_index].id
@@ -894,6 +930,11 @@ func tick() -> void:
 		catnip_frenzy_time = maxf(0.0, catnip_frenzy_time - dt)
 		if catnip_frenzy_time <= 0.0:
 			_update_aura_buffs()
+	if boss_phase_callout_timer > 0.0:
+		boss_phase_callout_timer = maxf(0.0, boss_phase_callout_timer - dt)
+		if boss_phase_callout_timer <= 0.0:
+			boss_phase_callout = ""
+	_tick_tactical_enemies(dt)
 			
 	# Tick Miso B5 global shadow reveal
 	for t in towers:
@@ -948,7 +989,12 @@ func tick() -> void:
 			_process_hit_result(source_tower, u, hit_res, packet_type)
 		if not u.is_alive:
 			continue
-		u.tick_movement(dt)
+		if u.phase_transition_timer > 0.0:
+			u.phase_transition_timer = maxf(0.0, u.phase_transition_timer - dt)
+			u.tick_movement(dt * 0.55)
+		else:
+			var speed_mult := (1.0 + float(u.boss_phase) * 0.12) * (1.0 + u.banner_speed_bonus)
+			u.tick_movement(dt * speed_mult)
 		var p_len = get_path_length(u.path_index)
 		if u.s >= p_len:
 			# Unit leaks!
@@ -969,7 +1015,11 @@ func tick() -> void:
 				hero._recalculate_stats()
 				_note_presentation("status", {"id": -1, "status": "last_thread", "x": hero.position.x, "y": hero.position.y})
 			
+			if u.special_role == "golden_courier":
+				u.is_alive = false
+				continue
 			lives -= leak_rbe
+			round_leaks += leak_rbe
 			leak_history.append({
 				"round": current_round,
 				"unit_type": u.unit_type,
@@ -996,7 +1046,19 @@ func tick() -> void:
 		_on_round_completed()
 
 func _on_round_completed() -> void:
-	economy.add_end_of_round_bonus(current_round)
+	var r_bonus := economy.add_end_of_round_bonus(current_round)
+	round_kibble_breakdown["round_bonus"] = int(round_kibble_breakdown.get("round_bonus", 0)) + r_bonus
+	if round_leaks == 0:
+		no_leak_streak += 1
+		best_no_leak_streak = maxi(best_no_leak_streak, no_leak_streak)
+		var nl_bonus := economy.add_no_leak_bonus(current_round)
+		if nl_bonus > 0:
+			round_kibble_breakdown["no_leak_bonus"] = int(round_kibble_breakdown.get("no_leak_bonus", 0)) + nl_bonus
+	else:
+		no_leak_streak = 0
+	var int_bonus := economy.add_saved_kibble_interest()
+	if int_bonus > 0:
+		round_kibble_breakdown["interest"] = int(round_kibble_breakdown.get("interest", 0)) + int_bonus
 	var extra_round_kibble := int(expansion_effects.get("end_round_kibble_flat", 0))
 	if extra_round_kibble != 0:
 		economy.kibble = maxi(0, economy.kibble + extra_round_kibble)
@@ -1006,6 +1068,7 @@ func _on_round_completed() -> void:
 	if hero != null and hero.id == "pebble":
 		var pebble_bonus = hero.end_round_kibble_base + hero.end_round_kibble_per_lvl * hero.level
 		economy.kibble += pebble_bonus
+		round_kibble_breakdown["income_cats"] = int(round_kibble_breakdown.get("income_cats", 0)) + pebble_bonus
 		_note_presentation("kibble", {"amount": pebble_bonus, "x": hero.position.x, "y": hero.position.y})
 	
 	# Goldie income production
@@ -1036,7 +1099,9 @@ func _on_round_completed() -> void:
 					
 			economy.kibble += income
 			t.total_kibble_produced += income
+			round_kibble_breakdown["income_cats"] = int(round_kibble_breakdown.get("income_cats", 0)) + income
 			t.add_feat_xp(float(income) * 0.15)
+	last_round_kibble_breakdown = round_kibble_breakdown.duplicate(true)
 	
 	if skim_rounds_left > 0:
 		skim_rounds_left -= 1
@@ -1164,6 +1229,38 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 	var target_pos = get_point_on_path(target.s, target.path_index)
 	_note_presentation("fire", {"id": tower.instance_id, "cat": tower.cat_id, "x": tower.position.x, "y": tower.position.y, "target_x": target_pos.x, "target_y": target_pos.y, "target_s": target.s, "damage_type": tower.damage_type})
 	
+	if tower.cat_id == "honey":
+		var slow_factor := 0.35 + float(tower.tiers.get("path_a", 0)) * 0.05
+		var slow_dur := 2.5 + float(tower.tiers.get("path_a", 0)) * 0.5
+		var zone_rad := 48.0 + float(tower.tiers.get("path_a", 0)) * 10.0
+		var zone_dur := 3.5 + float(tower.tiers.get("path_a", 0)) * 0.6
+		var mark_b := int(tower.tiers.get("path_b", 0))
+		var h_dmg := tower.get_effective_damage()
+		var hit_cnt := 0
+		for u in units:
+			if not u.is_alive:
+				continue
+			if get_point_on_path(u.s, u.path_index).distance_to(target_pos) <= zone_rad:
+				u.status.apply_slow(slow_factor, slow_dur)
+				if mark_b > 0:
+					u.status.apply_mark(mark_b, 3.0)
+				var eff_h := apply_shield_reduction(u, h_dmg)
+				var hres := u.hit(eff_h, tower.damage_type)
+				_process_hit_result(tower, u, hres)
+				hit_cnt += 1
+				if hit_cnt >= tower.get_effective_pierce():
+					break
+		ground_zones.append({
+			"kind": "honey",
+			"type": "honey",
+			"position": target_pos,
+			"radius": zone_rad,
+			"slow_factor": slow_factor,
+			"dps": float(tower.tiers.get("path_c", 0)) * 1.5,
+			"time_left": zone_dur,
+			"source_id": tower.instance_id
+		})
+		return
 	if tower.cat_id == "pudding":
 		# Frostpaw area pulse
 		_note_presentation("frost_pulse", {"id": tower.instance_id, "x": tower.position.x, "y": tower.position.y, "radius": tower.range_radius})
@@ -1338,7 +1435,8 @@ func _tick_projectiles(dt: float) -> void:
 				var upos = get_point_on_path(u.s, u.path_index)
 				if upos.distance_to(p.target_position) <= p.radius:
 					p.already_hit_unit_ids[u.id] = true
-					var hit_res = u.hit(p.damage, p.damage_type)
+					var eff_dmg := apply_shield_reduction(u, p.damage)
+					var hit_res = u.hit(eff_dmg, p.damage_type)
 					if is_acid_flask and u.is_alive:
 						u.status.apply_corrosion(float(p.payload.get("corrosion_dps", 0.0)), float(p.payload.get("corrosion_duration", 0.0)), p.source_cat_id)
 					_process_hit_result(src_tower, u, hit_res)
@@ -1397,6 +1495,18 @@ func _process_hit_result(src_tower: SimTower, unit: SimUnit, hit_res: Dictionary
 		total_hp_removed += int(hit_res.hp_removed)
 		var bonus_mult = 1.20 if skim_bonus_active else 1.00
 		var kibble_earned := int(round(float(economy.add_pop_damage(hit_res.hp_removed, current_round, hit_res.shell_bounty)) * bonus_mult))
+		round_kibble_breakdown["pops"] = int(round_kibble_breakdown.get("pops", 0)) + kibble_earned
+		if not unit.is_alive:
+			if unit.is_rat:
+				var bounty := economy.add_boss_bounty(unit.unit_type)
+				if bounty > 0:
+					round_kibble_breakdown["bounty"] = int(round_kibble_breakdown.get("bounty", 0)) + bounty
+					_note_presentation("kibble", {"amount": bounty, "s": unit.s, "source": "bounty"})
+			elif unit.special_role == "golden_courier":
+				var burst := 80 + 4 * current_round
+				economy.kibble += burst
+				round_kibble_breakdown["bounty"] = int(round_kibble_breakdown.get("bounty", 0)) + burst
+				_note_presentation("kibble", {"amount": burst, "s": unit.s, "source": "courier"})
 		_note_presentation("kibble", {"amount": kibble_earned, "s": unit.s})
 		if src_tower != null:
 			_award_bub_midas(src_tower, int(hit_res.hp_removed), unit.s)
@@ -1409,6 +1519,50 @@ func _process_hit_result(src_tower: SimTower, unit: SimUnit, hit_res: Dictionary
 				if buff_t != null and buff_t.cat_id == "miso":
 					buff_t.add_feat_xp(float(hit_res.damage_dealt) * 0.25)
 					buff_t.total_buff_damage_assisted += hit_res.damage_dealt
+			# Phase 3: Elemental & Role Synergies
+			var syn_dmg_type := src_tower.damage_type if src_tower != null else event_damage_type
+			var syn := SimSynergies.evaluate_hit_synergy(syn_dmg_type, unit, int(hit_res.damage_dealt))
+			if not syn.is_empty():
+				synergy_triggers_count += 1
+				_note_presentation("synergy", {"id": unit.id, "synergy": syn["id"], "name": syn["name"], "s": unit.s})
+				var syn_bonus := int(syn.get("bonus_damage", 0))
+				if syn_bonus > 0 and unit.is_alive:
+					var sres := unit.hit(syn_bonus, SimConstants.DamageType.TRUE)
+					if sres.damage_dealt > 0:
+						total_hp_removed += int(sres.hp_removed)
+						src_tower.damage_dealt += int(sres.damage_dealt)
+				var aoe_r := float(syn.get("aoe_radius", 0.0))
+				if aoe_r > 0.0:
+					var u_pos := get_point_on_path(unit.s, unit.path_index)
+					var aoe_dmg := int(syn.get("aoe_damage", 1))
+					for other in units:
+						if other != unit and other.is_alive:
+							if get_point_on_path(other.s, other.path_index).distance_to(u_pos) <= aoe_r:
+								var ores := other.hit(aoe_dmg, SimConstants.DamageType.TRUE)
+								if ores.damage_dealt > 0:
+									total_hp_removed += int(ores.hp_removed)
+									src_tower.damage_dealt += int(ores.damage_dealt)
+				var ch_cnt := int(syn.get("chain_count", 0))
+				if ch_cnt > 0:
+					var u_pos2 := get_point_on_path(unit.s, unit.path_index)
+					var ch_r := float(syn.get("chain_radius", 85.0))
+					var ch_dmg := int(syn.get("chain_damage", 1))
+					var chained := 0
+					for other in units:
+						if chained >= ch_cnt:
+							break
+						if other != unit and other.is_alive:
+							if get_point_on_path(other.s, other.path_index).distance_to(u_pos2) <= ch_r:
+								var cres := other.hit(ch_dmg, SimConstants.DamageType.TRUE)
+								if cres.damage_dealt > 0:
+									total_hp_removed += int(cres.hp_removed)
+									src_tower.damage_dealt += int(cres.damage_dealt)
+								chained += 1
+				var ref_chill := float(syn.get("refresh_chill", 0.0))
+				if ref_chill > 0.0 and unit.is_alive:
+					unit.status.apply_slow(0.30, ref_chill)
+			if unit.is_rat and unit.is_alive:
+				_check_boss_phase_transition(unit)
 			if unit.status.freeze_time > 0.0:
 				for t in towers:
 					if t.cat_id == "pudding" and t.position.distance_to(get_point_on_path(unit.s, unit.path_index)) <= t.get_effective_range():
@@ -1436,6 +1590,7 @@ func _award_bub_midas(tower: SimTower, hp_removed: int, path_s: float) -> void:
 	tower.total_kibble_produced += earned
 	economy.kibble += earned
 	tower.add_feat_xp(float(earned) * 0.15)
+	round_kibble_breakdown["income_cats"] = int(round_kibble_breakdown.get("income_cats", 0)) + earned
 	_note_presentation("kibble", {"amount": earned, "s": path_s, "source": "midas", "tower_id": tower.instance_id})
 
 func _spawn_hit_children(path_s: float, children_configs: Array, path_idx: int = 0, p_id: String = "") -> void:
@@ -1874,3 +2029,86 @@ func use_trick(trick_id: String, target_pos: Vector2 = Vector2.ZERO) -> Dictiona
 
 
 
+
+func _check_boss_phase_transition(unit: SimUnit) -> void:
+	if unit == null or not unit.is_rat or not unit.is_alive or unit.max_body_hp <= 0:
+		return
+	if not (unit.unit_type in ["burrow", "monarch", "matriarch"]):
+		return
+	var hp_ratio := float(unit.body_hp) / float(unit.max_body_hp)
+	var target_phase := unit.boss_phase
+	if unit.boss_phase < 1 and hp_ratio <= 0.66:
+		target_phase = 1
+	elif unit.boss_phase < 2 and hp_ratio <= 0.33:
+		target_phase = 2
+	if target_phase == unit.boss_phase:
+		return
+	unit.boss_phase = target_phase
+	unit.phase_transition_timer = 1.2
+	boss_phase_callout = "%s — Phase %d!" % [unit.unit_type.capitalize(), target_phase + 1]
+	boss_phase_callout_timer = 2.8
+	_note_presentation("boss_phase", {"id": unit.id, "rat": unit.unit_type, "phase": target_phase + 1, "s": unit.s})
+	var add_s := maxf(0.0, unit.s - 28.0)
+	match unit.unit_type:
+		"burrow":
+			spawn_unit({"coat": "iron", "path_index": unit.path_index}, add_s)
+			spawn_unit({"coat": "moss", "path_index": unit.path_index}, maxf(0.0, add_s - 14.0))
+		"monarch":
+			spawn_unit({"coat": "soot", "path_index": unit.path_index}, add_s)
+			spawn_unit({"coat": "ink", "path_index": unit.path_index}, maxf(0.0, add_s - 14.0))
+			spawn_unit({"coat": "porcelain", "path_index": unit.path_index}, maxf(0.0, add_s - 28.0))
+		"matriarch":
+			spawn_unit({"coat": "porcelain", "path_index": unit.path_index}, add_s)
+			spawn_unit({"coat": "prism", "path_index": unit.path_index}, maxf(0.0, add_s - 14.0))
+
+func get_board_cat_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for t in towers:
+		if not ids.has(t.cat_id):
+			ids.append(t.cat_id)
+	return ids
+
+func _tick_tactical_enemies(dt: float) -> void:
+	for u in units:
+		u.banner_speed_bonus = 0.0
+	for u in units:
+		if not u.is_alive:
+			continue
+		if u.special_role == "healer":
+			u.heal_cooldown -= dt
+			if u.heal_cooldown <= 0.0:
+				u.heal_cooldown = 2.5
+				var h_pos := get_point_on_path(u.s, u.path_index)
+				var healed_any := false
+				for ally in units:
+					if not ally.is_alive or ally == u:
+						continue
+					if get_point_on_path(ally.s, ally.path_index).distance_to(h_pos) <= 75.0:
+						if ally.is_rat:
+							if ally.body_hp < ally.max_body_hp:
+								ally.body_hp = mini(ally.max_body_hp, ally.body_hp + 15)
+								ally.layer_hp = ally.body_hp
+								healed_any = true
+						else:
+							if ally.layer_hp < ally.max_layer_hp:
+								ally.layer_hp = mini(ally.max_layer_hp, ally.layer_hp + 4)
+								healed_any = true
+				if healed_any:
+					_note_presentation("heal_ring", {"id": u.id, "s": u.s, "radius": 75.0})
+		elif u.special_role == "banner":
+			var b_pos := get_point_on_path(u.s, u.path_index)
+			for ally in units:
+				if not ally.is_alive or ally.is_rat:
+					continue
+				if get_point_on_path(ally.s, ally.path_index).distance_to(b_pos) <= 80.0:
+					ally.banner_speed_bonus = maxf(ally.banner_speed_bonus, 0.25)
+
+func apply_shield_reduction(target: SimUnit, raw_damage: int) -> int:
+	if target == null or raw_damage <= 0 or target.is_rat or target.special_role == "shield":
+		return raw_damage
+	for other in units:
+		if not other.is_alive or other.special_role != "shield":
+			continue
+		if other.path_index == target.path_index and other.s > target.s and (other.s - target.s) <= 55.0:
+			return maxi(1, int(round(float(raw_damage) * 0.60)))
+	return raw_damage

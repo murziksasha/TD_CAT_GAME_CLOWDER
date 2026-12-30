@@ -30,6 +30,13 @@ var gnaw_timer: float = 0.0
 var gnaw_regrows_left: int = 3
 var is_plated: bool = false
 var is_super: bool = false
+var special_role: String = "" # "", "golden_courier", "healer", "banner", "shield"
+var boss_phase: int = 0 # 0: 100-67%, 1: 66-34%, 2: 33-0%
+var phase_transition_timer: float = 0.0
+var heal_cooldown: float = 2.5
+var banner_speed_bonus: float = 0.0
+var shield_reduction: float = 0.0
+var leak_lives_override: int = -1 # >= 0 overrides RBE life loss (e.g. 0 for golden_courier)
 
 # Status & Immunities
 var immunities: Array = []
@@ -86,6 +93,8 @@ func setup_rat(
 	status.setup(p_rat_type, p_rat_type == "matriarch")
 	
 	var rinfo: Dictionary = rats_data.get("rats", {}).get(p_rat_type, {})
+	if rinfo.is_empty():
+		rinfo = rats_data.get("mini_bosses", {}).get(p_rat_type, {})
 	base_speed = 40.0 * float(rinfo.get("speed_multiplier", 1.0))
 	
 	var hp = int(rinfo.get("body_hp", 200))
