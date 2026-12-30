@@ -9,6 +9,15 @@
 - **Play:** `npm start` (or `npm run game`, `run_game.bat`, or open `project.godot` in Godot 4.4+)
 - **Editor:** `npm run editor`
 
+## Key Features (Round 5)
+
+- **Gamepad Support:** Full Xbox & PlayStation controller play (`presentation/gamepad_input.gd`) with auto-detected button prompts switching dynamically between keyboard and controller glyphs, grid-snapping virtual map cursor, radial cat selector, full modal focus navigation, and gamepad button rebinding persisted in Settings.
+- **Local 2-Player Co-op:** Shared-screen 2-player co-op (`sim/coop.gd`) supporting Split Kibble (deterministic 50/50 income split + Kibble Transfer `[T]`) or Shared Purse, colored ownership (P1 Teal, P2 Orange), dual cursors, bit-exact 2P replay determinism, Map Select 2P entry, Co-op achievements, and a dedicated Co-op Leaderboard tab.
+- **Seasonal Event System:** Data-driven events (`content/events/new_year_lantern_festival.json`, `sim/seasonal_events.gd`) kicking off with the **New Year Lantern Festival** (Dec 20 – Jan 10, year-wrap safe): snowy lantern & pine garland map overlay, stat-neutral festive mouse hats, 2 original festive cosmetics (`hat_festive_santa_cap.png`, `collar_winter_lantern_scarf.png`), non-currency Lantern Token reward track, event challenge, Settings preview override, and clock-rollback anti-cheat.
+- **Boss Rush Mode:** Fight all 6 bosses back-to-back (`content/rounds/boss_rush.json`, `sim/boss_rush.gd`) with scaled per-stage Kibble, 300-tick build phases, deterministic sim-tick split timing & scoring, capped Fishcoin + once-per-map first-clear Golden Bones, a balance gate, and a Boss Rush split leaderboard tab.
+- **Daily Quests:** 3 deterministic UTC-date-seeded quests per day (`content/daily_quests.json`, `sim/daily_quests.gd`, `presentation/daily_quests_modal.gd`) with 1 reroll/day, match-event progress tracking, Fishcoin rewards, and +1 Golden Bone for 3/3 completion balanced within the ~2-week first-mythic target.
+- **Custom Map Sharing:** Export/import custom alleys as `.clowdermap` JSON files (versioned + SHA-256 checksum) or compact `CLOWDERMAP1:` base64-deflate share codes (`sim/custom_map_io.gd`) with strict bounds, path-length, placement-area, and size validation, plus a Custom Maps browser (`presentation/custom_maps_modal.gd`) with leaderboard support.
+
 ## Key Features (Round 3)
 
 - **Audio:** 5 original procedurally synthesized loopable Ogg Vorbis music tracks (Menu, Market, Rooftops/Harbor, Night/Sewers, Boss Siege) with smooth dual-deck crossfading, richer SFX variants with pitch diversity, 10-voice polyphony limiting with priority stealing, and persisted Master / Music / SFX volume sliders & mute toggles.
@@ -19,7 +28,7 @@
 
 ## Automated Tests
 
-Run the full unified suite (14 suites: 19 balance & atlas gates, Sunny scripted match, Grand Expansion, Save Manager, Phases 1–4, Engagement, Asset Loading, Round 3 Audio/Accessibility/Save Transfer, Performance Gate, Endless Mode, and Godot headless parse/boot check):
+Run the full unified suite (26 suites: 19 balance & atlas gates, Sunny scripted match, Grand Expansion, Save Manager, Phases 1–4, Engagement, Asset Loading, Round 3 Audio/Accessibility/Save Transfer, Performance Gate, Endless Mode, and Godot headless parse/boot check):
 
 ```bash
 npm run test:all

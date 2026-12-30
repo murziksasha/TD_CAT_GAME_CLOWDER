@@ -444,9 +444,7 @@ def test_round2_economy_and_interest_gates():
     assert interest_share <= 0.125, f"Max interest share {interest_share:.3f} exceeds 12.5% ceiling"
     print(f"[PASS] [15/18] Economy & interest cap validated (max R1-40 interest share = {interest_share*100:.1f}% <= 12.5%).")
 
-def test_round2_golden_bones_pacing()
-    test_round5_boss_rush_gate()
-    test_round5_daily_quests_pacing():
+def test_round2_golden_bones_pacing():
     dr = json.load(open(os.path.join(BASE_DIR, "content", "daily_rewards.json"), encoding="utf-8"))
     ps = json.load(open(os.path.join(BASE_DIR, "content", "prestige_shop.json"), encoding="utf-8"))
     cycle = dr["cycle_golden_bones"]
@@ -614,6 +612,8 @@ if __name__ == "__main__":
     test_modifier_headless_sim()
     test_round2_economy_and_interest_gates()
     test_round2_golden_bones_pacing()
+    test_round5_boss_rush_gate()
+    test_round5_daily_quests_pacing()
     test_round2_honey_dps_band()
     test_round2_synergy_power_ceiling()
     test_round3_endless_scaling_and_reward_gates()
