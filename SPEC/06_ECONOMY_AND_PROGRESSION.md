@@ -135,3 +135,47 @@ $$\text{Mastery XP} = \text{damageDealtByThisCatType} \times 0.15 \times \text{m
 | **9** | 16,000 | Complete feat card pool unlocked. |
 | **10** | 23,000 | Non-stat Gold Mastery Frame cosmetic; enables Alpha Cat synthesis (post-v1). |
 
+---
+
+## Gameplay Overhaul Additions (Daily Golden Bones, Bonuses & 3-Star Maps)
+
+- **Daily Play Rewards (`sim/daily_rewards.gd`, `content/daily_rewards.json`)**:
+  - Uses existing **Golden Bones** (no third currency). Earned after completing 5 rounds today or the Daily Challenge today.
+  - 7-day streak payouts: `[1, 1, 2, 1, 2, 2, 5]` Golden Bones (14/week). 1 Streak Freeze earned per 7 consecutive days (capped at 2). Missing beyond freezes resets streak to 0 while preserving all earned Golden Bones.
+  - 28-day cumulative milestone awards an exclusive milestone cosmetic (or +10 Golden Bones if already owned).
+  - Anti-tamper UTC day boundary (`utc_ts` injected from presentation): refuses clock rollback (`utc_ts < latest_seen_utc - 60`) and grants no missed-day backlog. Claim + save execute atomically with rollback on write failure.
+- **In-Match Economy Bonuses (`sim/economy.gd`, `sim/match.gd`)**:
+  - **No-Leak Round Bonus**: `+(10 + round)` Kibble on leak-free rounds (0 in Bare Paw).
+  - **Capped Saved-Kibble Interest**: 3% of unspent Kibble at round end, capped at `+75` Kibble/round (disabled in Bare Paw).
+  - **Boss Bounty**: Bonus Kibble when popping a Rat boss (`ironback_captain: 45`, `burrow: 60`, `bristle: 90`, `monarch: 150`, `dusk: 180`, `matriarch: 300`).
+  - **Golden Courier Mouse**: Spawns deterministically every 9th round; causes 0 life loss on escape and bursts into `80 + 4 * round` Kibble when popped.
+  - **Post-Round Kibble Breakdown**: Per-round Kibble sources (`pops`, `round_bonus`, `no_leak_bonus`, `interest`, `bounty`, `income_cats`) are tracked and surfaced as a compact HUD toast.
+- **Defeat Consolation & 3-Star Map Ratings (`sim/stars.gd`, `sim/save_manager.gd`)**:
+  - Reaching Round 10+ (or Round 9+ in Sprint) on defeat grants `min(40, 10 + floor(round / 5) * 3)` consolation Fishcoin.
+  - Every map tracks 0–3 stars alongside medals (Star 1: Win; Star 2: `>= 80%` starting lives left; Star 3: Map-specific objective). Each newly earned star grants `+25` Fishcoin once.
+  - Backup `.bak` recovery automatically restores verified saves if the primary file is missing, corrupt, or fails SHA-256 verification.
+
+---
+
+## Round 2 Balance Tuning & Quantitative Gates
+
+To keep the in-match Kibble curve tight and prevent passive hoarding or a single dominant synergy, Round 2 establishes four automated balance gates in `tools/balance_runner.py` (Gates 15–18):
+
+| System | Before | After | Rationale |
+| :--- | :--- | :--- | :--- |
+| Saved Kibble Interest Cap | 3% / cap 75 | 3% / cap 60 | Keeps maximum R1–40 interest <= 12.5% of total Kibble income (11.9%), preventing passive hoarding from eclipsing pop income. |
+| No-Leak Round Bonus | `10 + round` | `8 + round` | Rewards clean play (~6% of R1–40 income) without trivializing early-game tower costs. |
+| Boss Bounties (Ironback / Burrow) | 45 / 60 | 50 / 75 | Makes R15–20 mini-boss and R40 Burrow takedowns feel punchy while staying ~3% of R1–60 income. |
+| Honey Cat Base Cost / Cooldown | 380 / 1.15s | 420 / 1.20s | Places Honey's base DPS-per-1k (1T: 1.98, Eff: 7.94) cleanly inside the combat cat band (1.31–5.71 / 1.85–18.71) while accounting for sticky slow utility. |
+| Synergies (Thermal / Voltaic / Ambush) | 45% / 40% / 35% | 35% / 35% / 30% | Keeps every synergy in a 25%–40% effective power band so no single duo dominates. |
+| Banner Mouse Speed Aura | +25% | +20% | Prevents stacked Banner mice from causing unfair sudden leaks on fast coats. |
+| Fishcoin Star Payout | 25 / new star | 25 / new star | 33 maps × 3 stars = 2,475 Fishcoin lifetime, matching the Fishcoin shop catalogue. |
+
+
+---
+
+## Round 3 Endless Mode & Rewards
+
+- **Data-Driven Scaling (`content/rounds/endless.json`, `sim/endless.gd`):** Continues past any mode's final round with deterministic wave selection, +7.5% compound HP growth per endless wave, +1.5%/wave speed growth capped at `1.75x`, count growth capped at `2.2x`, tactical squads every 3 waves, and rotating bosses every 5 waves (plated from wave +15).
+- **Anti-Farming Reward Policy:** Awards small Fishcoin only at every 10th endless round cleared (`15, 20, 25...` capped at `120 Fishcoin` per run) and strictly **0 Golden Bones** (`golden_bones_cap: 0`). Enforced by Balance Gate 19 in `tools/balance_runner.py`.
+- **Per-Map Endless Leaderboard (`sim/leaderboard_manager.gd`, `presentation/leaderboard_modal.gd`):** Persists top-10 per-map endless records (`best_round`, `endless_cleared`, `cats_used`, `hero`, `date`) and exposes a dedicated **Endless Records** tab alongside Top 100.

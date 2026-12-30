@@ -136,6 +136,15 @@ func _recalculate_stats() -> void:
 	elif id == "baron":
 		if level >= 20:
 			pass
+	elif id == "clover":
+		if level >= 4:
+			see_shadow = true
+		if level >= 7:
+			pierce = int(base.get("pierce", 3)) + 2
+		if level >= 14:
+			current_cooldown /= 1.18
+		if level >= 20:
+			current_damage += 2
 	elif id == "pebble":
 		if level >= 20:
 			end_round_kibble_base = 40

@@ -1,0 +1,151 @@
+{
+  "id": "vesper",
+  "name": "Vesper",
+  "title": "Astral Seer",
+  "category": "Myth",
+  "placement_mask": [
+    "Land"
+  ],
+  "footprint_radius": 20,
+  "cost": 580,
+  "unlock_chapter": "chapter_4",
+  "unlock_account_level": 12,
+  "base": {
+    "damage": 2,
+    "damage_type": "Void",
+    "pierce": 4,
+    "range": 165,
+    "cooldown": 1.15,
+    "see_shadow": true
+  },
+  "paths": {
+    "path_a": {
+      "name": "Eclipse Beam",
+      "tiers": [
+        {
+          "tier": 1,
+          "name": "Starlit Thread",
+          "cost": 280,
+          "pierce": 6
+        },
+        {
+          "tier": 2,
+          "name": "Umbra Focus",
+          "cost": 560,
+          "damage": 3,
+          "pierce": 8
+        },
+        {
+          "tier": 3,
+          "name": "Void Prism",
+          "cost": 1750,
+          "damage": 5,
+          "pierce": 12,
+          "cooldown": 0.95
+        },
+        {
+          "tier": 4,
+          "name": "Nebula Lance",
+          "cost": 5200,
+          "damage": 9,
+          "pierce": 18
+        },
+        {
+          "tier": 5,
+          "name": "Event Horizon",
+          "cost": 26000,
+          "damage": 18,
+          "pierce": 30,
+          "cooldown": 0.72
+        }
+      ]
+    },
+    "path_b": {
+      "name": "Stargazer",
+      "tiers": [
+        {
+          "tier": 1,
+          "name": "Brass Spyglass",
+          "cost": 250,
+          "range": 205
+        },
+        {
+          "tier": 2,
+          "name": "Twilight Mark",
+          "cost": 540,
+          "mark_bonus": 1,
+          "mark_duration": 4
+        },
+        {
+          "tier": 3,
+          "name": "Constellation Lock",
+          "cost": 1650,
+          "range": 260,
+          "damage": 4,
+          "cooldown": 0.9
+        },
+        {
+          "tier": 4,
+          "name": "Astral Sight",
+          "cost": 4900,
+          "range": 340,
+          "damage": 7,
+          "crit_chance": 0.25
+        },
+        {
+          "tier": 5,
+          "name": "Celestial Watch",
+          "cost": 24500,
+          "range": 450,
+          "damage": 14,
+          "crit_chance": 0.45,
+          "cooldown": 0.65
+        }
+      ]
+    },
+    "path_c": {
+      "name": "Comet Fall",
+      "tiers": [
+        {
+          "tier": 1,
+          "name": "Meteor Dust",
+          "cost": 270,
+          "radius": 36,
+          "damage": 3
+        },
+        {
+          "tier": 2,
+          "name": "Lunar Hex",
+          "cost": 550,
+          "hex_duration": 3,
+          "pierce": 7
+        },
+        {
+          "tier": 3,
+          "name": "Falling Star",
+          "cost": 1700,
+          "damage": 6,
+          "radius": 56,
+          "cooldown": 1
+        },
+        {
+          "tier": 4,
+          "name": "Orbital Shower",
+          "cost": 5100,
+          "damage": 10,
+          "radius": 74,
+          "pierce": 16
+        },
+        {
+          "tier": 5,
+          "name": "Supercluster",
+          "cost": 25500,
+          "damage": 20,
+          "radius": 95,
+          "pierce": 26,
+          "cooldown": 0.8
+        }
+      ]
+    }
+  }
+}

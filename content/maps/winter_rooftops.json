@@ -1,0 +1,108 @@
+{
+  "id": "winter_rooftops",
+  "name": "Winter Rooftops",
+  "map_revision": 2,
+  "ward": "rooftops",
+  "band": "I",
+  "difficulty": "intermediate",
+  "shape": "switchback",
+  "path_width": 40,
+  "path_length": 1100,
+  "family": "expansion",
+  "lesson": "Frost-slick slate eaves channel mice along long switchbacks; pair slow zones with Blast for Thermal Shatter.",
+  "hint": "Frost coats ignore chill here; bring Bite, Blast, or Magic along the central terrace.",
+  "star_objective": {
+    "type": "max_cats",
+    "value": 6,
+    "desc": "Win with at most 6 cats placed"
+  },
+  "paths": [
+    {
+      "id": "slate_eaves",
+      "points": [
+        {
+          "x": 40,
+          "y": 140
+        },
+        {
+          "x": 440,
+          "y": 140
+        },
+        {
+          "x": 440,
+          "y": 380
+        },
+        {
+          "x": 780,
+          "y": 380
+        },
+        {
+          "x": 780,
+          "y": 500
+        }
+      ]
+    }
+  ],
+  "placement_zones": {
+    "land": [
+      {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
+      }
+    ],
+    "water": [],
+    "perches": [
+      {
+        "x": 320,
+        "y": 260,
+        "radius": 30
+      },
+      {
+        "x": 600,
+        "y": 260,
+        "radius": 30
+      }
+    ]
+  },
+  "sight_blockers": [],
+  "obstacles": [
+    {
+      "id": "winter_rooftops_small",
+      "base": {
+        "x": 1050,
+        "y": 540,
+        "width": 52,
+        "height": 40
+      },
+      "style": "crates",
+      "cost": 50
+    },
+    {
+      "id": "winter_rooftops_medium",
+      "base": {
+        "x": 920,
+        "y": 80,
+        "width": 68,
+        "height": 52
+      },
+      "style": "baskets",
+      "cost": 100
+    },
+    {
+      "id": "winter_rooftops_large",
+      "base": {
+        "x": 920,
+        "y": 600,
+        "width": 86,
+        "height": 64
+      },
+      "style": "debris",
+      "cost": 150
+    }
+  ],
+  "verbs": {
+    "ambient": "snow"
+  }
+}

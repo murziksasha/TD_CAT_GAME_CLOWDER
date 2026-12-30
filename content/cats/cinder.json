@@ -1,0 +1,156 @@
+{
+  "id": "cinder",
+  "name": "Cinder",
+  "title": "Ember Alchemist",
+  "category": "Hunt",
+  "placement_mask": [
+    "Land"
+  ],
+  "footprint_radius": 20,
+  "cost": 550,
+  "unlock_chapter": "chapter_2",
+  "unlock_account_level": 6,
+  "base": {
+    "damage": 2,
+    "damage_type": "Blast",
+    "pierce": 5,
+    "range": 155,
+    "cooldown": 1.35,
+    "radius": 42,
+    "burn_dps": 1.5,
+    "burn_duration": 2.5
+  },
+  "paths": {
+    "path_a": {
+      "name": "Furnace Blaze",
+      "tiers": [
+        {
+          "tier": 1,
+          "name": "Glowing Coals",
+          "cost": 260,
+          "radius": 52,
+          "burn_dps": 2.5
+        },
+        {
+          "tier": 2,
+          "name": "Bellows Draft",
+          "cost": 520,
+          "damage": 3,
+          "pierce": 8
+        },
+        {
+          "tier": 3,
+          "name": "Kiln Mortar",
+          "cost": 1600,
+          "damage": 5,
+          "radius": 66,
+          "burn_duration": 4
+        },
+        {
+          "tier": 4,
+          "name": "Slag Melt",
+          "cost": 4800,
+          "damage": 8,
+          "pierce": 14,
+          "strip_plated": true
+        },
+        {
+          "tier": 5,
+          "name": "Hearth Supernova",
+          "cost": 24000,
+          "damage": 16,
+          "pierce": 24,
+          "radius": 95,
+          "burn_dps": 10
+        }
+      ]
+    },
+    "path_b": {
+      "name": "Lantern Flare",
+      "tiers": [
+        {
+          "tier": 1,
+          "name": "Bright Wick",
+          "cost": 240,
+          "range": 185,
+          "night_eye": true
+        },
+        {
+          "tier": 2,
+          "name": "Quick Flint",
+          "cost": 500,
+          "cooldown": 1.05
+        },
+        {
+          "tier": 3,
+          "name": "Signal Burst",
+          "cost": 1500,
+          "mark_bonus": 1,
+          "mark_duration": 4,
+          "cooldown": 0.88
+        },
+        {
+          "tier": 4,
+          "name": "Beacon Barrage",
+          "cost": 4500,
+          "damage": 4,
+          "cooldown": 0.65,
+          "range": 215
+        },
+        {
+          "tier": 5,
+          "name": "Solar Watchtower",
+          "cost": 22500,
+          "damage": 9,
+          "cooldown": 0.48,
+          "range": 250,
+          "mark_bonus": 3
+        }
+      ]
+    },
+    "path_c": {
+      "name": "Chestnut Hearth",
+      "tiers": [
+        {
+          "tier": 1,
+          "name": "Warm Cinders",
+          "cost": 230,
+          "zone_radius": 44,
+          "zone_duration": 3
+        },
+        {
+          "tier": 2,
+          "name": "Roaster Ring",
+          "cost": 490,
+          "burn_dps": 3,
+          "zone_duration": 4.2
+        },
+        {
+          "tier": 3,
+          "name": "Steam Kettle",
+          "cost": 1550,
+          "damage": 4,
+          "slow_factor": 0.25,
+          "slow_duration": 2.5
+        },
+        {
+          "tier": 4,
+          "name": "Ember Blanket",
+          "cost": 4600,
+          "damage": 6,
+          "zone_radius": 72,
+          "zone_duration": 6
+        },
+        {
+          "tier": 5,
+          "name": "Grand Roastery",
+          "cost": 23000,
+          "damage": 12,
+          "pierce": 20,
+          "zone_radius": 96,
+          "burn_dps": 9
+        }
+      ]
+    }
+  }
+}

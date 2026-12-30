@@ -9,9 +9,10 @@
     "editor": "node launch.js --editor",
     "test": "python tools/balance_runner.py",
     "test:sunny": "python tools/sunny_scripted_match.py",
-    "test:expansion": "node tools/run_expansion_tests.js"
+    "test:expansion": "node tools/run_expansion_tests.js",
+    "test:godot": "node tools/run_all_tests.js --godot-only",
+    "test:all": "node tools/run_all_tests.js"
   },
   "author": "",
   "license": "MIT"
 }
-

@@ -1,0 +1,51 @@
+{
+  "id": "clover",
+  "name": "Captain Clover",
+  "title": "Lantern Scout",
+  "starter": false,
+  "unlock_chapter": "chapter_3",
+  "unlock_account_level": 8,
+  "place_cost": 725,
+  "base": {
+    "cooldown": 1,
+    "damage": 2,
+    "damage_type": "Acid",
+    "pierce": 3,
+    "range": 145
+  },
+  "level_milestones": {
+    "4": {
+      "see_shadow": true
+    },
+    "7": {
+      "pierce_bonus": 2
+    },
+    "14": {
+      "attack_speed_mult": 1.18
+    },
+    "20": {
+      "acid_shred_bonus": 2
+    }
+  },
+  "active_abilities": {
+    "ability_1": {
+      "unlock_level": 3,
+      "name": "Briar Tonic",
+      "cooldown": 38,
+      "radius": 65,
+      "dps": 6,
+      "duration": 6,
+      "slow": 0.25,
+      "damage_type": "Acid"
+    },
+    "ability_2": {
+      "unlock_level": 10,
+      "name": "Clover Volley",
+      "cooldown": 52,
+      "vial_count": 5,
+      "vial_damage": 12,
+      "pierce": 6,
+      "damage_type": "Acid"
+    }
+  }
+}

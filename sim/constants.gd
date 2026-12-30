@@ -37,11 +37,13 @@ enum CatCategory {
 }
 
 enum GameMode {
-	SUNNY,
-	ALLEY,
-	NIGHT,
-	LAST_WHISKER,
-	BARE_PAW
+	SUNNY = 0,
+	ALLEY = 1,
+	NIGHT = 2,
+	LAST_WHISKER = 3,
+	BARE_PAW = 4,
+	SPRINT = 7,
+	BOSS_RUSH = 8
 }
 
 const TICK_RATE: float = 30.0
@@ -98,4 +100,3 @@ static func immunity_cue_for_damage(damage_type: int) -> String:
 		DamageType.BLAST: return "soot"
 		DamageType.MAGIC: return "ink"
 		_: return ""
-

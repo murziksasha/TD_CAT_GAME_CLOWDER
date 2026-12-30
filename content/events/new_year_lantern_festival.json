@@ -1,0 +1,72 @@
+{
+  "id": "new_year_lantern_festival",
+  "name_key": "event.new_year.title",
+  "name": "New Year Lantern Festival",
+  "description_key": "event.new_year.desc",
+  "description": "Winter snow drifts across the alleyways while warm paper lanterns glow. Earn Lantern Tokens by playing matches to unlock festive rewards!",
+  "start_month": 12,
+  "start_day": 20,
+  "end_month": 1,
+  "end_day": 10,
+  "theme_id": "new_year_lantern",
+  "festive_mouse_skin": "winter_lantern",
+  "progress_meter_id": "lantern_tokens",
+  "progress_meter_name": "Lantern Tokens",
+  "is_currency": false,
+  "modifiers": {
+    "challenge_map_id": "winter_rooftops",
+    "challenge_mode": 1,
+    "challenge_modifier_id": "lantern_snowfall",
+    "challenge_bonus_tokens": 50,
+    "challenge_bonus_fishcoin": 80
+  },
+  "token_rules": {
+    "per_round_cleared": 2,
+    "per_win_bonus": 20,
+    "max_tokens_per_match": 100
+  },
+  "reward_track": [
+    {
+      "tier": 1,
+      "tokens_required": 25,
+      "reward_type": "fishcoin",
+      "amount": 50,
+      "label": "50 Fishcoin"
+    },
+    {
+      "tier": 2,
+      "tokens_required": 60,
+      "reward_type": "cosmetic",
+      "cosmetic_id": "hat_festive_santa_cap",
+      "label": "Lantern Festival Cap"
+    },
+    {
+      "tier": 3,
+      "tokens_required": 110,
+      "reward_type": "fishcoin",
+      "amount": 80,
+      "label": "80 Fishcoin"
+    },
+    {
+      "tier": 4,
+      "tokens_required": 170,
+      "reward_type": "golden_bones",
+      "amount": 2,
+      "label": "2 Golden Bones"
+    },
+    {
+      "tier": 5,
+      "tokens_required": 230,
+      "reward_type": "cosmetic",
+      "cosmetic_id": "collar_winter_lantern_scarf",
+      "label": "Winter Lantern Scarf"
+    },
+    {
+      "tier": 6,
+      "tokens_required": 300,
+      "reward_type": "golden_bones",
+      "amount": 3,
+      "label": "3 Golden Bones"
+    }
+  ]
+}
