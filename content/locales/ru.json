@@ -324,5 +324,10 @@
   "quests.reroll": "Заменить",
   "quests.claim": "Забрать",
   "quests.all_bonus": "Бонус 3/3 (+1 Золотая кость)",
-  "quests.completed": "Выполнено"
+  "quests.completed": "Выполнено",
+  "custom_maps.title": "Свои карты",
+  "custom_maps.import_code": "Импортировать код",
+  "custom_maps.copy_code": "Скопировать код",
+  "custom_maps.export_file": "Сохранить .clowdermap",
+  "custom_maps.empty": "Пока нет импортированных карт."
 }

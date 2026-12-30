@@ -324,5 +324,10 @@
   "quests.reroll": "Замінити",
   "quests.claim": "Забрати",
   "quests.all_bonus": "Бонус 3/3 (+1 Золота кістка)",
-  "quests.completed": "Виконано"
+  "quests.completed": "Виконано",
+  "custom_maps.title": "Власні карти",
+  "custom_maps.import_code": "Імпортувати код",
+  "custom_maps.copy_code": "Скопіювати код",
+  "custom_maps.export_file": "Зберегти .clowdermap",
+  "custom_maps.empty": "Ще немає імпортованих карт."
 }

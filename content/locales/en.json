@@ -324,5 +324,10 @@
   "quests.reroll": "Reroll",
   "quests.claim": "Claim",
   "quests.all_bonus": "Claim 3/3 Bonus (+1 Golden Bone)",
-  "quests.completed": "Completed"
+  "quests.completed": "Completed",
+  "custom_maps.title": "Custom Maps",
+  "custom_maps.import_code": "Import Share Code",
+  "custom_maps.copy_code": "Copy Share Code",
+  "custom_maps.export_file": "Save .clowdermap",
+  "custom_maps.empty": "No custom maps imported yet."
 }
