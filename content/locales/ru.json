@@ -568,5 +568,10 @@
   "exp.fight.wave_cleared": "Волна пройдена! +{kibble} корма.",
   "exp.fight.won": "Бой выигран!",
   "exp.fight.lost": "Экспедиция окончена.",
-  "exp.fight.continue": "Далее"
+  "exp.fight.continue": "Далее",
+  "exp.aura.attack_speed": "+{pct}% к скорости атаки ({building})",
+  "exp.aura.damage_bonus": "+{pct}% к урону ({building})",
+  "exp.aura.range_bonus": "+{pct}% к дальности ({building})",
+  "exp.aura.building_info": "{building} · радиус ауры {radius} · котов усилено: {count}",
+  "exp.aura.cat_none": "{cat}: без ауры построек"
 }

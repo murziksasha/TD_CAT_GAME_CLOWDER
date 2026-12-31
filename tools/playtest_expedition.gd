@@ -181,6 +181,58 @@ func _leads_to_elite(exp, nid: String) -> bool:
 	return false
 
 
+## Aura showcase screenshot: make sure an aura building (Scratching Post /
+## Watchtower) stands next to the cats, hover it so its radius shows, and save
+## aura_fight_<size>.png. Does not count as a playtest step.
+func _aura_showcase(fv) -> void:
+	fv.expedition.run_kibble = maxi(fv.expedition.run_kibble, 900)
+	fv.expedition.energy = maxi(fv.expedition.energy, 6)
+	var anchor := Vector2(640, 360)
+	if fv.match_sim.towers.size() > 0:
+		anchor = fv.match_sim.towers[0].position
+	for cid in ["card_bld_scratching_post", "card_bld_watchtower"]:
+		var have := false
+		for inst in fv.expedition.hand:
+			if str(inst.get("card_id", "")) == cid:
+				have = true
+		if not have:
+			fv.expedition.hand.append({"uid": 800 + fv.expedition.hand.size(), "card_id": cid, "upgraded": false})
+		for i in range(fv.expedition.hand.size()):
+			if str(fv.expedition.hand[i].get("card_id", "")) == cid:
+				fv.select_hand(i)
+				await _frames(1)
+				var off := Vector2(40, 10) if cid == "card_bld_scratching_post" else Vector2(-40, 10)
+				fv.play_selected(anchor + off)
+				break
+		await _frames(2)
+	fv.selected_hand = -1
+	var target := anchor + Vector2(40, 10)
+	var wpos: Vector2 = fv._world_offset() + target * fv._world_scale()
+	var mm := InputEventMouseMotion.new()
+	mm.position = wpos
+	fv.world.gui_input.emit(mm)
+	fv.inspect_at(target)
+	if not fv.match_sim.round_in_progress and fv.waves_done < fv.total_waves:
+		fv.start_wave()
+	var guard := 0
+	while fv.match_sim.units.is_empty() and guard < 600:
+		await process_frame
+		guard += 1
+	for i in range(40):
+		await process_frame
+	var buffed := 0
+	for t in fv.match_sim.towers:
+		if t.has_building_aura():
+			buffed += 1
+	print("[PLAYTEST DBG] aura showcase buildings ", fv.expedition.placed_buildings.map(func(b): return str(b.get("building_id", ""))), " buffed cats ", buffed, " inspect: ", fv.inspect_text())
+	if _headless:
+		return
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	var path := _out.path_join("aura_fight_%s.png" % _tag)
+	print("[PLAYTEST SHOT] ", path, " err=", img.save_png(path))
+
+
 func _find_spot(fv, cat_id: String) -> Vector2:
 	# Prefer spots close to the alley path so the cat can actually shoot.
 	var best := Vector2(-1, -1)
@@ -338,6 +390,7 @@ func _run() -> void:
 		var played := await _play_cards(fv, 6)
 		_check(played >= 2, "Played %d cards from the hand" % played)
 		await _shot("04_fight_cards_played")
+		await _aura_showcase(fv)
 		fv.speed = 4.0
 		fv.start_wave()
 		var guard := 0

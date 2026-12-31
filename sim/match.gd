@@ -18,6 +18,14 @@ const SimCommander = preload("res://sim/commander.gd")
 const SimMatchQoL = preload("res://sim/match_qol.gd")
 
 var tick_counter: int = 0
+
+# Expedition building auras (only used by Expedition fights). Buildings are
+# placed through place_expedition_building(), logged as "expedition_building"
+# replay actions, and their auras are cached per tower and recomputed only when
+# a building or cat changes (place / sell / upgrade / undo).
+var expedition_buildings: Array = []
+var expedition_building_radius_mult: float = 1.0
+var _expedition_auras_dirty: bool = false
 var mode: int = SimConstants.GameMode.SUNNY
 var active_modifier: String = ""
 var map_id: String = "sunny_gutter"
@@ -512,7 +520,23 @@ func compute_state_hash() -> String:
 		"towers": t_sig,
 		"coop": coop.to_state_dict()
 	}
+	if not expedition_buildings.is_empty():
+		var b_sig: Array = []
+		for b in expedition_buildings:
+			b_sig.append("%s:%s:%.4f:%.1f:%d,%d" % [str(b.get("building_id", "")), str(b.get("aura_type", "")), float(b.get("aura_value", 0.0)), float(b.get("radius", 0.0)), int(round(float(b.get("x", 0.0)))), int(round(float(b.get("y", 0.0))))])
+		var aura_sig: Array = []
+		for t in towers:
+			aura_sig.append("%d:%.4f,%.4f,%.4f,%.4f" % [t.instance_id, t.building_speed_bonus, t.building_damage_bonus, t.building_range_bonus, t.building_damage_carry])
+		payload["expedition_buildings"] = b_sig
+		payload["building_auras"] = aura_sig
+		payload["units_full"] = _expedition_units_signature()
 	return JSON.stringify(payload).sha256_text()
+
+func _expedition_units_signature() -> Array:
+	var out: Array = []
+	for u in units:
+		out.append("%d:%s:%d:%d:%d" % [u.id, str(u.unit_type), int(u.layer_hp), int(u.body_hp), int(round(u.s * 10.0))])
+	return out
 
 func place_tower(cat_id: String, pos: Vector2, owner_id: int = 1) -> SimTower:
 	var placement := can_place_tower_at(cat_id, pos)
@@ -542,6 +566,7 @@ func place_tower(cat_id: String, pos: Vector2, owner_id: int = 1) -> SimTower:
 		coop.note_tower_placed(owner_id)
 	towers.append(tower)
 	_update_aura_buffs()
+	mark_expedition_auras_dirty()
 	_note_presentation("place", {"id": tower.instance_id, "cat": cat_id, "x": pos.x, "y": pos.y, "owner_id": owner_id})
 	
 	max_cats_placed = maxi(max_cats_placed, towers.size())
@@ -611,6 +636,7 @@ func upgrade_tower(tower: SimTower, path_key: String, actor_id: int = 0, log_rep
 		
 	tower.apply_upgrade(path_key, price)
 	_update_aura_buffs()
+	mark_expedition_auras_dirty()
 	_note_presentation("upgrade", {"id": tower.instance_id, "path": path_key, "tier": tower.tiers.get(path_key, 0)})
 	total_kibble_spent += int(check.get("price", 0))
 	if log_replay:
@@ -641,6 +667,7 @@ func sell_tower(tower: SimTower, actor_id: int = 0) -> int:
 	_remove_tower_side_effects(tower)
 	towers.erase(tower)
 	_update_aura_buffs()
+	mark_expedition_auras_dirty()
 	replay.log_action(tick_counter, "sell_tower", {"tower_id": tower.instance_id, "actor_id": eff_actor})
 	return refund
 
@@ -651,6 +678,7 @@ func lift_tower_tide(tower: SimTower) -> int:
 	_remove_tower_side_effects(tower)
 	towers.erase(tower)
 	_update_aura_buffs()
+	mark_expedition_auras_dirty()
 	_note_presentation("tide_lift", {"id": tower.instance_id, "refund": refund})
 	replay.log_action(tick_counter, "tide_lift", {"tower_id": tower.instance_id, "refund": refund})
 	return refund
@@ -1054,6 +1082,8 @@ func _tick_internal() -> void:
 		
 	tick_counter += 1
 	var dt = SimConstants.TICK_DELTA
+	if _expedition_auras_dirty:
+		refresh_expedition_building_auras()
 	peak_kibble = maxi(peak_kibble, economy.kibble)
 	
 	# Tick miso bell timer
@@ -1384,7 +1414,7 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 		var zone_rad := 48.0 + float(tower.tiers.get("path_a", 0)) * 10.0
 		var zone_dur := 3.5 + float(tower.tiers.get("path_a", 0)) * 0.6
 		var mark_b := int(tower.tiers.get("path_b", 0))
-		var h_dmg := tower.get_effective_damage()
+		var h_dmg := tower.scale_building_damage(tower.get_effective_damage())
 		var hit_cnt := 0
 		for u in units:
 			if not u.is_alive:
@@ -1433,7 +1463,7 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 				elif u.unit_type == "matriarch":
 					_note_presentation("blocked", {"id": u.id, "blocked_by": "matriarch", "s": u.s})
 				if tower.damage > 0:
-					var hit_res = u.hit(tower.damage, tower.damage_type)
+					var hit_res = u.hit(tower.scale_building_damage(tower.damage), tower.damage_type)
 					_process_hit_result(tower, u, hit_res)
 	elif tower.cat_id == "nibs":
 		# Circle Pouncer arcs
@@ -1445,7 +1475,7 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 				continue
 			var upos = get_point_on_path(u.s, u.path_index)
 			if upos.distance_to(tower.position) <= tower.range_radius:
-				var hit_res = u.hit(tower.damage, tower.damage_type)
+				var hit_res = u.hit(_expedition_attack_damage(tower), tower.damage_type)
 				_process_hit_result(tower, u, hit_res)
 				hits += 1
 				if hits >= max_targets:
@@ -1460,7 +1490,7 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 			proj_id_counter,
 			tower.instance_id,
 			target_pos,
-			tower.damage,
+			tower.scale_building_damage(tower.damage),
 			tower.damage_type,
 			tower.pierce,
 			float(tower.cat_data.get("base", {}).get("radius", 45.0)),
@@ -1470,7 +1500,7 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 		projectiles.append(p)
 	elif tower.cat_id == "sable":
 		# Hitscan instant shot
-		var hit_res = target.hit(tower.damage, tower.damage_type)
+		var hit_res = target.hit(tower.scale_building_damage(tower.damage), tower.damage_type)
 		_process_hit_result(tower, target, hit_res)
 	elif tower.cat_id == "marlow":
 		_fire_marlow_attack(tower, target, target_pos)
@@ -1483,7 +1513,7 @@ func _fire_tower_attack(tower: SimTower, target: SimUnit) -> void:
 			tower.instance_id,
 			tower.position,
 			target_pos,
-			tower.damage,
+			tower.scale_building_damage(tower.damage),
 			tower.damage_type,
 			tower.pierce,
 			tower.get_effective_projectile_speed(),
@@ -1511,7 +1541,7 @@ func _fire_bub_attack(tower: SimTower, target_pos: Vector2) -> void:
 		proj_id_counter,
 		tower.instance_id,
 		target_pos,
-		tower.get_effective_damage(),
+		tower.scale_building_damage(tower.get_effective_damage()),
 		SimConstants.DamageType.ACID,
 		tower.get_effective_pierce(),
 		_cat_tier_value(tower, "radius", float(base.get("radius", 18.0))),
@@ -1541,11 +1571,11 @@ func _fire_marlow_attack(tower: SimTower, target: SimUnit, target_pos: Vector2) 
 	for _shot in range(shots):
 		proj_id_counter += 1
 		var projectile := _acquire_projectile()
-		projectile.setup_linear(proj_id_counter, tower.instance_id, tower.position, target_pos, tower.damage, tower.damage_type, tower.pierce, tower.get_effective_projectile_speed(), _marlow_tier_value(tower, "dive") > 0.0)
+		projectile.setup_linear(proj_id_counter, tower.instance_id, tower.position, target_pos, tower.scale_building_damage(tower.damage), tower.damage_type, tower.pierce, tower.get_effective_projectile_speed(), _marlow_tier_value(tower, "dive") > 0.0)
 		projectiles.append(projectile)
 
 func _fire_marlow_harpoon(tower: SimTower, target: SimUnit) -> void:
-	var damage := tower.damage + int(_marlow_tier_value(tower, "harpoon_rat_damage"))
+	var damage := tower.scale_building_damage(tower.damage + int(_marlow_tier_value(tower, "harpoon_rat_damage")))
 	var hit_res := target.hit(damage, tower.damage_type)
 	_process_hit_result(tower, target, hit_res)
 	_note_presentation("harpoon", {"id": tower.instance_id, "target": target.id, "s": target.s})
@@ -2195,6 +2225,86 @@ func trigger_hero_ability(slot: int) -> bool:
 	_note_presentation("ability", {"id": -1, "hero": hero.id, "slot": slot, "x": hero.position.x, "y": hero.position.y})
 	replay.log_action(tick_counter, "hero_ability", {"slot": slot})
 	return true
+
+## Multi-target attacks (Nibs) roll the building damage bonus once per attack,
+## so every target of that attack takes the same damage.
+var _expedition_attack_damage_cache: Dictionary = {}
+
+func _expedition_attack_damage(tower: SimTower) -> int:
+	if tower.building_damage_bonus == 0.0:
+		return tower.damage
+	var key := tower.instance_id
+	var stamp := "%d:%d" % [tower.shot_counter, tick_counter]
+	var c: Dictionary = _expedition_attack_damage_cache.get(key, {})
+	if str(c.get("stamp", "")) == stamp:
+		return int(c.get("dmg", tower.damage))
+	var d := tower.scale_building_damage(tower.damage)
+	_expedition_attack_damage_cache[key] = {"stamp": stamp, "dmg": d}
+	return d
+
+
+## Places an Expedition building in this fight. Recorded in the replay so
+## building placement and its aura effects play back identically.
+func place_expedition_building(building: Dictionary, radius_mult: float = 1.0, log_replay: bool = true) -> void:
+	var b := {
+		"building_id": str(building.get("building_id", "")),
+		"aura_type": str(building.get("aura_type", "")),
+		"aura_value": float(building.get("aura_value", 0.0)),
+		"radius": float(building.get("radius", 0.0)),
+		"x": float(building.get("x", 0.0)),
+		"y": float(building.get("y", 0.0))
+	}
+	expedition_buildings.append(b)
+	expedition_building_radius_mult = maxf(0.0, radius_mult)
+	refresh_expedition_building_auras()
+	if log_replay:
+		var payload := b.duplicate(true)
+		payload["radius_mult"] = expedition_building_radius_mult
+		replay.log_action(tick_counter, "expedition_building", payload)
+
+
+func mark_expedition_auras_dirty() -> void:
+	if not expedition_buildings.is_empty():
+		_expedition_auras_dirty = true
+
+
+## Recomputes cached building aura bonuses for every cat. O(towers x buildings).
+## Stacking: same aura_type -> strongest building wins; different types stack;
+## building bonuses stack additively with cat (Miso), brew and ruleset buffs.
+func refresh_expedition_building_auras() -> void:
+	_expedition_auras_dirty = false
+	for t in towers:
+		var best := {"attack_speed": 0.0, "damage_bonus": 0.0, "range_bonus": 0.0}
+		var src := {"attack_speed": "", "damage_bonus": "", "range_bonus": ""}
+		for b in expedition_buildings:
+			var r := float(b.get("radius", 0.0)) * expedition_building_radius_mult
+			if r <= 0.0:
+				continue
+			var atype := str(b.get("aura_type", ""))
+			if not best.has(atype):
+				continue
+			var bpos := Vector2(float(b.get("x", 0.0)), float(b.get("y", 0.0)))
+			if bpos.distance_to(t.position) <= r:
+				var val := float(b.get("aura_value", 0.0))
+				if val > float(best[atype]):
+					best[atype] = val
+					src[atype] = str(b.get("building_id", ""))
+		t.building_speed_bonus = float(best["attack_speed"])
+		t.building_damage_bonus = float(best["damage_bonus"])
+		t.building_range_bonus = float(best["range_bonus"])
+		var sources: Array = []
+		for atype in ["attack_speed", "damage_bonus", "range_bonus"]:
+			if float(best[atype]) > 0.0:
+				sources.append({"aura_type": atype, "value": float(best[atype]), "building_id": str(src[atype])})
+		t.building_aura_sources = sources
+
+
+## Active building aura bonuses on a cat, for UI.
+func get_tower_building_auras(tower: SimTower) -> Array:
+	if _expedition_auras_dirty:
+		refresh_expedition_building_auras()
+	return tower.building_aura_sources.duplicate(true)
+
 
 ## Expedition spell cards (content/expedition/cards.json "effect"). Unlike the
 ## loadout Tricks these cost no match Kibble: the Expedition already charged the

@@ -340,29 +340,48 @@ func get_combat_modifiers() -> Dictionary:
 	}
 
 
+## Every aura_type used by building cards must be listed here with a handler.
+## Spatial (radius > 0) auras buff cats standing inside the radius in the fight
+## sim (SimMatch.refresh_expedition_building_auras). Global (radius 0) auras are
+## paid out by the Expedition itself: kibble_per_wave / heal_lives in end_wave(),
+## energy_per_wave in draw_hand().
+const SPATIAL_BUILDING_AURAS: Array = ["attack_speed", "damage_bonus", "range_bonus"]
+const GLOBAL_BUILDING_AURAS: Array = ["kibble_per_wave", "heal_lives", "energy_per_wave"]
+
+
+static func handled_building_aura_types() -> Array:
+	var out: Array = []
+	out.append_array(SPATIAL_BUILDING_AURAS)
+	out.append_array(GLOBAL_BUILDING_AURAS)
+	return out
+
+
+## Effective radius of a placed building (Catnip Pouch relic widens it).
+func get_building_radius(b: Dictionary) -> float:
+	return float(b.get("radius", 0.0)) * (1.0 + get_relic_bonus("building_radius_pct"))
+
+
+## Building aura bonuses at a position.
+## Stacking rule: buildings with the same aura_type do not stack; only the
+## strongest one covering the spot applies. Different aura types stack.
 func get_building_auras_at(pos: Vector2) -> Dictionary:
-	var atk_spd: float = 0.0
-	var dmg_bonus: float = 0.0
-	var range_bonus: float = 0.0
-	var rad_mult: float = 1.0 + get_relic_bonus("building_radius_pct")
+	var best := {"attack_speed": 0.0, "damage_bonus": 0.0, "range_bonus": 0.0}
 	for b in placed_buildings:
-		var r: float = float(b.get("radius", 0.0)) * rad_mult
+		var r := get_building_radius(b)
 		if r <= 0.0:
+			continue
+		var atype := str(b.get("aura_type", ""))
+		if not (atype in SPATIAL_BUILDING_AURAS):
 			continue
 		var bpos := Vector2(float(b.get("x", 0.0)), float(b.get("y", 0.0)))
 		if bpos.distance_to(pos) <= r:
-			var atype := str(b.get("aura_type", ""))
 			var val := float(b.get("aura_value", 0.0))
-			if atype == "attack_speed":
-				atk_spd += val
-			elif atype == "damage_bonus":
-				dmg_bonus += val
-			elif atype == "range_bonus":
-				range_bonus += val
+			if val > float(best[atype]):
+				best[atype] = val
 	return {
-		"attack_speed_bonus": atk_spd,
-		"damage_bonus": dmg_bonus,
-		"range_bonus": range_bonus
+		"attack_speed_bonus": float(best["attack_speed"]),
+		"damage_bonus": float(best["damage_bonus"]),
+		"range_bonus": float(best["range_bonus"])
 	}
 
 
