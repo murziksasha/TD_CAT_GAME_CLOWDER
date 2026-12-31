@@ -253,6 +253,8 @@ func _fit_name() -> void:
 		nfs, ncol.to_html(false), card_name, dcol.to_html(false), str(desc_lbl.get_meta("desc"))
 	]
 	_fit_desc(nfs, dfs, ncol, dcol)
+	# RichTextLabel content height can lag one layout pass; re-check deferred.
+	call_deferred("_refit_desc", nfs, dfs, ncol, dcol)
 
 
 func _set_target(v: float) -> void:
@@ -276,6 +278,12 @@ func _draw() -> void:
 		draw_rect(r, Color(1.0, 0.85, 0.35, 0.95), false, 3.0)
 
 
+func _refit_desc(nfs: int, dfs: int, ncol: Color, dcol: Color) -> void:
+	if desc_lbl == null or not is_instance_valid(desc_lbl):
+		return
+	_fit_desc(nfs, dfs, ncol, dcol)
+
+
 ## Shrink the description font until name + description fit the lower panel
 ## (about 3 description lines at most). Uses the laid-out content height.
 func _fit_desc(nfs: int, dfs: int, ncol: Color, dcol: Color) -> void:
@@ -283,7 +291,7 @@ func _fit_desc(nfs: int, dfs: int, ncol: Color, dcol: Color) -> void:
 		return
 	var limit := desc_lbl.size.y
 	var fs := dfs
-	while fs > 6 and desc_lbl.get_content_height() > limit:
+	while fs > 5 and desc_lbl.get_content_height() > limit + 1.0:
 		fs -= 1
 		desc_lbl.add_theme_font_size_override("normal_font_size", fs)
 		desc_lbl.text = "[center][font_size=%d][color=#%s][b]%s[/b][/color][/font_size]\n[font_size=%d][color=#%s]%s[/color][/font_size][/center]" % [

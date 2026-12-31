@@ -34,6 +34,11 @@ var last_message: String = ""
 var speed: float = 1.0
 
 var world: Control = null
+## Node2D the alley is drawn on. world_draw / actor_draw call
+## draw_set_transform(..., identity) after rotated sprites, which would drop a
+## scale set with draw_set_transform on the parent; a Node2D keeps its own
+## transform, so the scaled alley, props and cats stay aligned.
+var canvas: Node2D = null
 var hand_row: HBoxContainer = null
 var info_lbl: Label = null
 var msg_lbl: Label = null
@@ -182,8 +187,12 @@ func _build_ui() -> void:
 	world.clip_contents = true
 	world.mouse_filter = Control.MOUSE_FILTER_STOP
 	world.draw.connect(_draw_world)
+	canvas = Node2D.new()
+	canvas.name = "FightCanvas"
+	world.add_child(canvas)
 	world.gui_input.connect(_on_world_input)
 	world.resized.connect(func(): world.queue_redraw())
+	canvas.draw.connect(_draw_canvas)
 	root.add_child(world)
 
 	msg_lbl = Label.new()
@@ -217,23 +226,30 @@ func _to_world(p: Vector2) -> Vector2:
 
 
 func _draw_world() -> void:
+	if match_sim == null or canvas == null:
+		return
+	world.draw_rect(Rect2(Vector2.ZERO, world.size), Color(0.08, 0.07, 0.05), true)
+	canvas.queue_redraw()
+
+
+func _draw_canvas() -> void:
 	if match_sim == null:
 		return
 	var s := _world_scale()
-	world.draw_rect(Rect2(Vector2.ZERO, world.size), Color(0.08, 0.07, 0.05), true)
-	world.draw_set_transform(_world_offset(), 0.0, Vector2(s, s))
-	_world_draw.draw_world(world, _grass, _cobble, _props, match_sim, 0.0)
+	canvas.position = _world_offset()
+	canvas.scale = Vector2(s, s)
+	_world_draw.draw_world(canvas, _grass, _cobble, _props, match_sim, 0.0)
 	# aura buildings
 	for b in expedition.placed_buildings:
 		var bp := Vector2(float(b.get("x", 0.0)), float(b.get("y", 0.0)))
 		var rad := float(b.get("radius", 0.0))
 		if rad > 0.0:
-			world.draw_circle(bp, rad, Color(1.0, 0.85, 0.4, 0.12))
-			world.draw_arc(bp, rad, 0, TAU, 48, Color(1.0, 0.85, 0.4, 0.6), 2.0, true)
+			canvas.draw_circle(bp, rad, Color(1.0, 0.85, 0.4, 0.12))
+			canvas.draw_arc(bp, rad, 0, TAU, 48, Color(1.0, 0.85, 0.4, 0.6), 2.0, true)
 		var tex: Texture2D = Round6Art.card_art({"type": "building", "building_id": str(b.get("building_id", ""))})
 		if tex != null:
-			world.draw_texture_rect(tex, Rect2(bp - Vector2(32, 48), Vector2(64, 64)), false)
-	_actor_draw.draw_actors(world, match_sim, {}, null, false, _cats, _mice, _rats)
+			canvas.draw_texture_rect(tex, Rect2(bp - Vector2(32, 48), Vector2(64, 64)), false)
+	_actor_draw.draw_actors(canvas, match_sim, {}, null, false, _cats, _mice, _rats)
 	# placement preview
 	if selected_hand >= 0 and _hover.x >= 0.0 and selected_hand < expedition.hand.size():
 		var inst: Dictionary = expedition.hand[selected_hand]
@@ -241,15 +257,14 @@ func _draw_world() -> void:
 		var ctype := str(cdef.get("type", ""))
 		if ctype == "cat":
 			var ok := _cat_spot_ok(str(cdef.get("cat_id", "")), _hover)
-			world.draw_circle(_hover, 22, Color(0.4, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.3, 0.3, 0.35))
+			canvas.draw_circle(_hover, 22, Color(0.4, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.3, 0.3, 0.35))
 		elif ctype == "building":
 			var rad2 := float(cdef.get("aura_radius", 0.0))
-			world.draw_circle(_hover, 18, Color(0.5, 0.9, 1.0, 0.35))
+			canvas.draw_circle(_hover, 18, Color(0.5, 0.9, 1.0, 0.35))
 			if rad2 > 0.0:
-				world.draw_arc(_hover, rad2, 0, TAU, 48, Color(0.5, 0.9, 1.0, 0.8), 2.0, true)
+				canvas.draw_arc(_hover, rad2, 0, TAU, 48, Color(0.5, 0.9, 1.0, 0.8), 2.0, true)
 		elif ctype == "spell":
-			world.draw_circle(_hover, 30, Color(0.8, 0.6, 1.0, 0.3))
-	world.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			canvas.draw_circle(_hover, 30, Color(0.8, 0.6, 1.0, 0.3))
 
 
 func _cat_spot_ok(cat_id: String, pos: Vector2) -> bool:
