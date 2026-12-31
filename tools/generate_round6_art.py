@@ -1,10 +1,29 @@
 #!/usr/bin/env python3
-"""Generate transparent-background storybook art assets for Round 6 (2027 trends)."""
+"""Fallback generator for the Round 6 (2027 trends) art in presentation/art/round6/.
+
+The 14 Round 6 PNGs are painted storybook art (repainted to match the cat
+portraits). This script only draws the old flat placeholder shapes, so by default
+it NEVER overwrites an existing file: it writes a placeholder only when the file
+is missing. Pass --force to regenerate placeholders anyway (this destroys the
+painted art, so don't).
+"""
 import os
+import sys
+
+FORCE = "--force" in sys.argv[1:]
+SKIPPED = []
 from PIL import Image, ImageDraw
 
 OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "presentation", "art", "round6")
 os.makedirs(OUT_DIR, exist_ok=True)
+
+
+def _save(img, filename: str) -> None:
+    path = os.path.join(OUT_DIR, filename)
+    if os.path.exists(path) and not FORCE:
+        SKIPPED.append(filename)
+        return
+    img.save(path)
 
 
 def make_card_frame(filename: str, border_rgb, accent_rgb):
@@ -17,7 +36,7 @@ def make_card_frame(filename: str, border_rgb, accent_rgb):
     # Corner rivets
     for cx, cy in [(12, 12), (115, 12), (12, 163), (115, 163)]:
         d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=accent_rgb + (255,))
-    img.save(os.path.join(OUT_DIR, filename))
+    _save(img, filename)
 
 
 def make_relic_icon(filename: str, primary, secondary, shape: str):
@@ -39,7 +58,7 @@ def make_relic_icon(filename: str, primary, secondary, shape: str):
         d.line([(16, 32), (48, 22)], fill=primary + (255,), width=3)
         d.line([(16, 36), (48, 36)], fill=secondary + (255,), width=3)
         d.line([(16, 40), (48, 48)], fill=primary + (255,), width=3)
-    img.save(os.path.join(OUT_DIR, filename))
+    _save(img, filename)
 
 
 def make_yard_building(filename: str, roof_rgb, wall_rgb, accent_rgb):
@@ -55,7 +74,7 @@ def make_yard_building(filename: str, roof_rgb, wall_rgb, accent_rgb):
     d.rounded_rectangle([40, 56, 56, 80], radius=4, fill=(84, 54, 34, 255))
     d.rectangle([26, 52, 36, 62], fill=accent_rgb + (255,), outline=(48, 34, 24, 255))
     d.rectangle([60, 52, 70, 62], fill=accent_rgb + (255,), outline=(48, 34, 24, 255))
-    img.save(os.path.join(OUT_DIR, filename))
+    _save(img, filename)
 
 
 make_card_frame("card_frame_cat.png", (217, 140, 74), (245, 208, 122))
@@ -75,4 +94,6 @@ make_yard_building("yard_yarn_fountain.png", (166, 116, 206), (232, 224, 240), (
 make_yard_building("yard_lantern_tree.png", (76, 148, 86), (146, 102, 68), (255, 224, 96))
 make_yard_building("yard_royal_gazebo.png", (232, 185, 49), (246, 238, 216), (255, 240, 170))
 
-print("Generated 14 transparent Round 6 PNGs in", OUT_DIR)
+if SKIPPED:
+    print("Kept %d existing painted Round 6 PNG(s) (use --force to overwrite): %s" % (len(SKIPPED), ", ".join(SKIPPED)))
+print("Done. Round 6 art dir:", os.path.normpath(OUT_DIR))
