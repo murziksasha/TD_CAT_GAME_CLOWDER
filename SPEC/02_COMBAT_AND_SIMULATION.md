@@ -126,3 +126,30 @@ Function ResolveHit(projectile, target):
   - For a **rat**, body HP is doubled, and spawned children emerge **Plated**.
 - **Rats**: Heavy multi-stage enemies with designated body HP bars. Rats display visual damage states at 75%, 50%, and 25% remaining HP. On death, they instantly spill their nested children onto the track.
 
+
+
+## Expedition Building Auras (bug fix)
+
+Building cards played in an Expedition fight are mirrored into the fight sim with `SimMatch.place_expedition_building()` (replay action `expedition_building`, played back by `SimReplayManager`). `SimMatch.refresh_expedition_building_auras()` caches the bonus on each cat and recomputes it only when a building is placed or a cat is placed, sold, upgraded, tide-lifted or undone (O(towers × buildings), no wall-clock time).
+
+| Building | `aura_type` | Effect | Radius |
+|---|---|---|---|
+| Scratching Post | `attack_speed` | cats in radius attack +15% faster (upgraded +22%); cooldown ÷ (1 + bonus) | 140 |
+| Watchtower Perch | `damage_bonus` | cats in radius deal +12% damage (upgraded +18%) | 145 |
+| Lantern Post | `range_bonus` | cats in radius gain +15% range (upgraded +22%) | 150 |
+| Fish Stall | `kibble_per_wave` | +25 Kibble (upgraded +38) after each wave, paid by `SimExpedition.end_wave()` | global |
+| Milk Bowl | `heal_lives` | +2 lives (upgraded +3) after each wave, paid by `SimExpedition.end_wave()` | global |
+| Catnip Planter | `energy_per_wave` | +1 max Energy each wave, applied by `SimExpedition.draw_hand()` | global |
+
+- **Attack speed** divides the cooldown by `1 + bonus`, the same way Miso, brew and ruleset speed buffs work.
+- **Damage**: hits deal whole damage points, so the bonus is applied with a per-cat fractional carry (`SimTower.scale_building_damage`). The fraction left over is added to the cat's next attack, so over N attacks the cat deals floor(total × (1 + bonus)). Every attack path uses it (projectiles, hitscan, lobs, Honey zones, Pudding, Nibs, Bub, Marlow). Nibs' multi-target attack rolls the bonus once per attack.
+- **Range** multiplies the cat's range by `1 + bonus`.
+- The Catnip Pouch relic widens aura radii (`building_radius_pct`), and the drawn radius uses the same value.
+
+**Stacking rule.** Buildings with the same `aura_type` do not stack: only the strongest one covering the cat applies. This matches the main game, where Miso auras and Bub brews keep the strongest value per stat. Different aura types stack with each other, and building bonuses add to cat (Miso), hero, brew and ruleset buffs. `SimExpedition.get_building_auras_at()` follows the same rule.
+
+**Display.** Cats under an aura get a small colored ring at their feet (gold = attack speed, red = damage, blue = range; several types split the ring into arcs) and a tiny badge. Hovering or tapping a building highlights its radius and shows "{building} · aura radius {radius} · cats buffed: {count}". Tapping or hovering a cat shows its active bonuses, e.g. "+15% attack speed (Scratching Post)", in EN/UK/RU (`exp.aura.*`).
+
+**State hash.** `SimMatch.compute_state_hash()` adds the buildings and each cat's building bonuses only when the fight has Expedition buildings, so hashes of other matches are unchanged.
+
+Tests: `tools/test_expedition_auras.gd`. `tools/playtest_expedition.gd` saves `aura_fight_<size>.png`.
