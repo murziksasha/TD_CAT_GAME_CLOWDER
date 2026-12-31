@@ -14,6 +14,9 @@ const CARD_TYPES: Array[String] = ["cat", "spell", "building"]
 
 ## Expedition building cards reuse Cat Yard paintings where the theme fits.
 const CARD_BUILDING_ART: Dictionary = {
+	"scratching_post": "bld_scratching_post",
+	"milk_bowl": "bld_milk_bowl",
+	"watchtower": "bld_watchtower",
 	"fish_stall": "yard_fish_pond",
 	"lantern_post": "yard_lantern_tree",
 	"catnip_planter": "yard_cushions",
@@ -114,6 +117,51 @@ static func building_texture(building_id: String) -> Texture2D:
 ## "painted" when the yard sprite exists, otherwise "fallback".
 static func building_resolution(building_id: String) -> String:
 	return "painted" if has_building_art(building_id) else "fallback"
+
+
+# ---------------------------------------------------------------- route nodes, cost icons
+
+const NODE_TYPES: Array[String] = ["fight", "elite", "shop", "campfire", "event", "boss"]
+const KIBBLE_ICON_PATH: String = "res://presentation/art/ui/icon_bowl.png"
+
+
+static func node_icon_path(node_type: String) -> String:
+	return ROUND6_DIR + "node_%s.png" % node_type
+
+
+static func has_node_icon(node_type: String) -> bool:
+	return _load_png(node_icon_path(node_type)) != null
+
+
+static func node_icon(node_type: String) -> Texture2D:
+	var tex := _load_png(node_icon_path(node_type))
+	if tex != null:
+		return tex
+	return _fallback("node:" + node_type, func(): return _draw_relic_fallback(node_type))
+
+
+## The game's existing kibble bowl icon (presentation/art/ui/icon_bowl.png).
+static func kibble_icon() -> Texture2D:
+	var tex := _load_png(KIBBLE_ICON_PATH)
+	if tex != null:
+		return tex
+	return _fallback("kibble", func(): return _draw_relic_fallback("kibble"))
+
+
+static func energy_icon() -> Texture2D:
+	var tex := _load_png(ROUND6_DIR + "icon_energy.png")
+	if tex != null:
+		return tex
+	return _fallback("energy", func(): return _draw_relic_fallback("energy"))
+
+
+## Resolution of the art shown in an expedition building card window.
+static func card_building_resolution(building_id: String) -> String:
+	if CARD_BUILDING_ART.has(building_id):
+		var tex := _load_png(ROUND6_DIR + str(CARD_BUILDING_ART[building_id]) + ".png")
+		if tex != null:
+			return "painted"
+	return "fallback"
 
 
 # ---------------------------------------------------------------- card art window

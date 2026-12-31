@@ -24,6 +24,10 @@ var desc_lbl: RichTextLabel = null
 var badge_lbl: Label = null
 var cost_badge: Label = null
 var kibble_badge: Label = null
+var energy_icon: TextureRect = null
+var kibble_icon: TextureRect = null
+var energy_cost: int = -1
+var kibble_cost: int = -1
 var card_name: String = ""
 
 var _scale_target: float = 1.0
@@ -69,12 +73,26 @@ func setup(p_card_id: String, card_def: Dictionary, opts: Dictionary = {}) -> vo
 	badge_lbl.text = str(opts.get("badge", ""))
 	badge_lbl.visible = not badge_lbl.text.is_empty()
 	card_name = str(opts.get("card_name", name_lbl.text))
-	cost_badge.text = str(opts.get("energy_badge", ""))
+	energy_cost = int(opts.get("energy_cost", -1))
+	kibble_cost = int(opts.get("kibble_cost", -1))
+	if energy_cost >= 0:
+		cost_badge.text = str(energy_cost)
+	else:
+		cost_badge.text = str(opts.get("energy_badge", ""))
 	cost_badge.visible = not cost_badge.text.is_empty()
-	cost_badge.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
-	kibble_badge.text = str(opts.get("kibble_badge", ""))
+	cost_badge.add_theme_color_override("font_color", Color(0.8, 0.92, 1.0))
+	if kibble_cost >= 0:
+		kibble_badge.text = str(kibble_cost) if kibble_cost > 0 else ""
+	else:
+		kibble_badge.text = str(opts.get("kibble_badge", ""))
 	kibble_badge.visible = not kibble_badge.text.is_empty()
 	kibble_badge.add_theme_color_override("font_color", Color(1.0, 0.86, 0.5))
+	energy_icon.visible = cost_badge.visible
+	kibble_icon.visible = kibble_badge.visible
+	cost_badge.tooltip_text = str(opts.get("energy_tooltip", ""))
+	energy_icon.tooltip_text = cost_badge.tooltip_text
+	kibble_badge.tooltip_text = str(opts.get("kibble_tooltip", ""))
+	kibble_icon.tooltip_text = kibble_badge.tooltip_text
 	_fit_name()
 	tooltip_text = str(opts.get("tooltip", "%s\n%s" % [name_lbl.text, desc_lbl.text]))
 	disabled = bool(opts.get("disabled", false))
@@ -111,6 +129,14 @@ func _build_children() -> void:
 	add_child(cost_badge)
 	kibble_badge = _mk_badge("KibbleBadge")
 	add_child(kibble_badge)
+	energy_icon = _mk_tex("EnergyIcon")
+	energy_icon.texture = Round6Art.energy_icon()
+	energy_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	add_child(energy_icon)
+	kibble_icon = _mk_tex("KibbleIcon")
+	kibble_icon.texture = Round6Art.kibble_icon()
+	kibble_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	add_child(kibble_icon)
 	badge_lbl = _mk_label("Badge", 12)
 	badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.6))
@@ -136,6 +162,7 @@ func _mk_tex(n: String) -> TextureRect:
 
 func _mk_badge(n: String) -> Label:
 	var l := _mk_label(n, 10)
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var sb := StyleBoxFlat.new()
@@ -171,18 +198,33 @@ func _layout() -> void:
 	var px := PANEL_RECT.position.x * s
 	var pw := PANEL_RECT.size.x * s
 	name_lbl.visible = false
-	desc_lbl.position = Vector2(px, 122 * s)
-	desc_lbl.size = Vector2(pw, 41 * s)
+	desc_lbl.position = Vector2(px - 2 * s, 113 * s)
+	desc_lbl.size = Vector2(pw + 4 * s, 52 * s)
+	desc_lbl.clip_contents = true
 	cost_lbl.visible = false
 	badge_lbl.position = Vector2(ART_RECT.position.x * s, (ART_RECT.end.y - 18) * s)
 	badge_lbl.size = Vector2(ART_RECT.size.x * s, 16 * s)
 	var bs := maxf(0.85, s)
-	cost_badge.position = Vector2(ART_RECT.position.x * s + 2, ART_RECT.position.y * s + 2)
-	cost_badge.size = Vector2(24 * bs, 16 * bs)
+	# Energy badge (top-left): lightning/paw icon + plain number.
+	var top := ART_RECT.position.y * s + 2
+	var isz := 12.0 * bs
+	cost_badge.position = Vector2(ART_RECT.position.x * s + 2, top)
+	cost_badge.size = Vector2(30 * bs, 16 * bs)
 	cost_badge.add_theme_font_size_override("font_size", int(round(10 * bs)))
-	kibble_badge.position = Vector2(ART_RECT.end.x * s - 36 * bs - 2, ART_RECT.position.y * s + 2)
-	kibble_badge.size = Vector2(36 * bs, 16 * bs)
+	cost_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	energy_icon.position = Vector2(cost_badge.position.x + 2 * bs, top + (16 * bs - isz) * 0.5)
+	energy_icon.size = Vector2(isz, isz)
+	# Kibble badge (top-right): kibble bowl icon + plain number (never a "K" suffix).
+	var kw := 42.0 * bs
+	kibble_badge.position = Vector2(ART_RECT.end.x * s - kw - 2, top)
+	kibble_badge.size = Vector2(kw, 16 * bs)
 	kibble_badge.add_theme_font_size_override("font_size", int(round(10 * bs)))
+	kibble_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	kibble_icon.position = Vector2(kibble_badge.position.x + 2 * bs, top + (16 * bs - isz) * 0.5)
+	kibble_icon.size = Vector2(isz, isz)
+	for b in [cost_badge, kibble_badge]:
+		var sb: StyleBoxFlat = b.get_theme_stylebox("normal")
+		sb.content_margin_right = 4 * bs
 	_fit_name()
 	var fs := maxf(1.0, s)
 	cost_lbl.add_theme_font_size_override("font_size", int(round(9 * fs)))
@@ -210,6 +252,7 @@ func _fit_name() -> void:
 	desc_lbl.text = "[center][font_size=%d][color=#%s][b]%s[/b][/color][/font_size]\n[color=#%s]%s[/color][/center]" % [
 		nfs, ncol.to_html(false), card_name, dcol.to_html(false), str(desc_lbl.get_meta("desc"))
 	]
+	_fit_desc(nfs, dfs, ncol, dcol)
 
 
 func _set_target(v: float) -> void:
@@ -231,3 +274,18 @@ func _draw() -> void:
 	if has_focus():
 		var r := Rect2(Vector2(1, 1), size - Vector2(2, 2))
 		draw_rect(r, Color(1.0, 0.85, 0.35, 0.95), false, 3.0)
+
+
+## Shrink the description font until name + description fit the lower panel
+## (about 3 description lines at most). Uses the laid-out content height.
+func _fit_desc(nfs: int, dfs: int, ncol: Color, dcol: Color) -> void:
+	if desc_lbl.size.y <= 0.0:
+		return
+	var limit := desc_lbl.size.y
+	var fs := dfs
+	while fs > 6 and desc_lbl.get_content_height() > limit:
+		fs -= 1
+		desc_lbl.add_theme_font_size_override("normal_font_size", fs)
+		desc_lbl.text = "[center][font_size=%d][color=#%s][b]%s[/b][/color][/font_size]\n[font_size=%d][color=#%s]%s[/color][/font_size][/center]" % [
+			nfs, ncol.to_html(false), card_name, fs, dcol.to_html(false), str(desc_lbl.get_meta("desc"))
+		]

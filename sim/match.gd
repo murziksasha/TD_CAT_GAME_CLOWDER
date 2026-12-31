@@ -2196,6 +2196,75 @@ func trigger_hero_ability(slot: int) -> bool:
 	replay.log_action(tick_counter, "hero_ability", {"slot": slot})
 	return true
 
+## Expedition spell cards (content/expedition/cards.json "effect"). Unlike the
+## loadout Tricks these cost no match Kibble: the Expedition already charged the
+## card's Energy. Deterministic; only called by Expedition fights.
+func apply_expedition_spell(trick_id: String, target_pos: Vector2, effect: Dictionary, upgraded: bool = false) -> Dictionary:
+	if effect.is_empty():
+		if trick_id == "yarn_snare":
+			effect = {"kind": "snare"}
+		else:
+			return {"success": false, "reason": "unknown_spell"}
+	var mult := 1.5 if upgraded else 1.0
+	var kind := str(effect.get("kind", ""))
+	match kind:
+		"catnip":
+			catnip_frenzy_time = maxf(catnip_frenzy_time, float(effect.get("duration", 8.0)) * mult)
+			_update_aura_buffs()
+		"snare":
+			var td: Dictionary = tricks_data.get("tricks", {}).get("yarn_snare", {})
+			var hold_mice := float(td.get("hold_mice_duration", 6.0)) * mult
+			var slow_rat := float(td.get("slow_rat_speed", 0.8))
+			var slow_dur := float(td.get("slow_rat_duration", 3.0)) * mult
+			for u in units:
+				if not u.is_alive:
+					continue
+				if not u.is_rat:
+					u.status.apply_stun(hold_mice)
+				elif u.unit_type != "matriarch":
+					u.status.apply_slow(slow_rat, slow_dur)
+		"blast":
+			var dmg := int(round(float(effect.get("damage", 12)) * mult))
+			var rad := float(effect.get("radius", 60.0))
+			var dtype := SimConstants.damage_type_from_string(str(effect.get("damage_type", "Bite")))
+			for u in units:
+				if not u.is_alive:
+					continue
+				if get_point_on_path(u.s, u.path_index).distance_to(target_pos) <= rad:
+					var hit_res = u.hit(dmg, dtype)
+					_process_hit_result(null, u, hit_res, dtype)
+		"stun":
+			var ms := float(effect.get("mouse_stun", 3.0)) * mult
+			var rs := float(effect.get("rat_stun", 1.5)) * mult
+			for u in units:
+				if not u.is_alive:
+					continue
+				if not u.is_rat:
+					u.status.apply_stun(ms)
+				elif u.unit_type != "matriarch":
+					u.status.apply_stun(rs)
+		"sunbeam":
+			var sdmg := int(round(float(effect.get("damage", 10)) * mult))
+			var sdtype := SimConstants.damage_type_from_string(str(effect.get("damage_type", "Magic")))
+			lantern_reveal_time = maxf(lantern_reveal_time, float(effect.get("reveal_shadow_duration", 8.0)) * mult)
+			for u in units:
+				if not u.is_alive:
+					continue
+				var hr = u.hit(sdmg, sdtype)
+				_process_hit_result(null, u, hr, sdtype)
+		"burn":
+			var dps := float(effect.get("burn_dps", 2.0)) * mult
+			var bdur := float(effect.get("burn_duration", 4.0))
+			for u in units:
+				if u.is_alive:
+					u.status.apply_burn(dps, bdur, SimConstants.DamageType.BITE)
+		_:
+			return {"success": false, "reason": "unknown_spell"}
+	_note_presentation("trick", {"id": trick_id, "x": target_pos.x, "y": target_pos.y})
+	replay.log_action(tick_counter, "expedition_spell", {"trick_id": trick_id, "x": target_pos.x, "y": target_pos.y, "upgraded": upgraded})
+	return {"success": true, "trick_id": trick_id}
+
+
 func use_trick(trick_id: String, target_pos: Vector2 = Vector2.ZERO) -> Dictionary:
 	if mode == SimConstants.GameMode.BARE_PAW:
 		return {"success": false, "reason": "bare_paw"}

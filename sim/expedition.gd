@@ -473,7 +473,9 @@ func play_card(hand_index: int, target_pos: Vector2 = Vector2.ZERO, match_sim = 
 			match_sim.place_tower(str(cdef.get("cat_id", "pip")), target_pos)
 	elif ctype == "spell":
 		spells_played_this_wave += 1
-		if match_sim != null and match_sim.has_method("use_trick"):
+		if match_sim != null and match_sim.has_method("apply_expedition_spell"):
+			match_sim.apply_expedition_spell(str(cdef.get("trick_id", "")), target_pos, cdef.get("effect", {}), upg)
+		elif match_sim != null and match_sim.has_method("use_trick"):
 			match_sim.use_trick(str(cdef.get("trick_id", "")), target_pos)
 	elif ctype == "building":
 		var aval := float(cdef.get("upgraded_aura_value" if upg else "aura_value", 0.0))
