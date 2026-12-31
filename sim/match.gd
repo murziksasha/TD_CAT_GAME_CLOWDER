@@ -14,6 +14,7 @@ const SimProjectile = preload("res://sim/projectile.gd")
 const SimSpatialGrid = preload("res://sim/spatial_grid.gd")
 const SimEndless = preload("res://sim/endless.gd")
 const SimBossRush = preload("res://sim/boss_rush.gd")
+const SimCommander = preload("res://sim/commander.gd")
 
 var tick_counter: int = 0
 var mode: int = SimConstants.GameMode.SUNNY
@@ -42,6 +43,7 @@ var economy: SimEconomy
 var replay: SimReplay
 var coop: SimCoop = SimCoop.new()
 var boss_rush: SimBossRush = SimBossRush.new()
+var commander: SimCommander = SimCommander.new()
 var random: RandomNumberGenerator
 
 var towers: Array[SimTower] = []
@@ -1098,7 +1100,8 @@ func _tick_internal() -> void:
 	# Tick hero
 	if hero != null:
 		hero.tick(dt)
-		_tick_hero_combat(dt)
+		if not commander.tick(self, dt):
+			_tick_hero_combat(dt)
 		
 	# Tick towers
 	for tower in towers:
@@ -2330,3 +2333,19 @@ func apply_shield_reduction(target: SimUnit, raw_damage: int) -> int:
 		if other.path_index == target.path_index and other.s > target.s and (other.s - target.s) <= 55.0:
 			return maxi(1, int(round(float(raw_damage) * 0.60)))
 	return raw_damage
+
+
+func set_commander_mode(enabled: bool) -> void:
+	commander.set_enabled(enabled)
+	replay.log_action(tick_counter, "commander_toggle", {"enabled": enabled})
+
+
+func commander_input(move_x: int, move_y: int, attack: bool = false, dash: bool = false, ability_slot: int = 0) -> Dictionary:
+	replay.log_action(tick_counter, "commander_input", {
+		"mx": move_x,
+		"my": move_y,
+		"atk": attack,
+		"dash": dash,
+		"ab": ability_slot
+	})
+	return commander.apply_input(self, move_x, move_y, attack, dash, ability_slot)
