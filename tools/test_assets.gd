@@ -68,6 +68,57 @@ func _init() -> void:
 			_failed += 1
 	_assert(badge_ok == expected_badges.size(), "All %d mouse role badge textures loaded" % expected_badges.size())
 
+	# 4. Round 6 painted art (card frames, relic icons, Cat Yard buildings)
+	var round6_expected := {
+		"card_frame_building": Vector2i(128, 176), "card_frame_cat": Vector2i(128, 176), "card_frame_spell": Vector2i(128, 176),
+		"relic_brass_bell": Vector2i(64, 64), "relic_crown_of_clowder": Vector2i(64, 64),
+		"relic_lucky_whisker": Vector2i(64, 64), "relic_yarn_spool": Vector2i(64, 64),
+		"yard_cafe": Vector2i(96, 96), "yard_cushions": Vector2i(96, 96), "yard_fish_pond": Vector2i(96, 96),
+		"yard_lantern_tree": Vector2i(96, 96), "yard_royal_gazebo": Vector2i(96, 96),
+		"yard_workshop": Vector2i(96, 96), "yard_yarn_fountain": Vector2i(96, 96)
+	}
+	var r6_ok := 0
+	for r6_name in round6_expected.keys():
+		var r6_path := "res://presentation/art/round6/%s.png" % r6_name
+		var r6_tex = load(r6_path)
+		if not (r6_tex is Texture2D):
+			printerr("[FAIL] Missing/invalid Round 6 texture: ", r6_path)
+			_failed += 1
+			continue
+		var want: Vector2i = round6_expected[r6_name]
+		var got := Vector2i(r6_tex.get_size())
+		var img: Image = r6_tex.get_image()
+		if img == null:
+			printerr("[FAIL] Round 6 texture has no image data: ", r6_path)
+			_failed += 1
+			continue
+		if img.is_compressed():
+			img.decompress()
+		var has_alpha := img.detect_alpha() != Image.ALPHA_NONE
+		var transparent := 0
+		var opaque := 0
+		var colors := {}
+		for y in range(img.get_height()):
+			for x in range(img.get_width()):
+				var c := img.get_pixel(x, y)
+				if c.a < 0.05:
+					transparent += 1
+				if c.a > 0.95:
+					opaque += 1
+				if c.a > 0.05:
+					colors[c.to_rgba32()] = true
+		var corners_clear := img.get_pixel(0, 0).a < 0.05 and img.get_pixel(img.get_width() - 1, 0).a < 0.05 \
+			and img.get_pixel(0, img.get_height() - 1).a < 0.05 and img.get_pixel(img.get_width() - 1, img.get_height() - 1).a < 0.05
+		# Painted art has thousands of distinct colours; the old flat placeholders had a few dozen.
+		var painted := colors.size() >= 250
+		var ok: bool = got == want and has_alpha and transparent > 0 and opaque > 0 and corners_clear and painted
+		if ok:
+			r6_ok += 1
+		else:
+			printerr("[FAIL] Round 6 %s: size %s (want %s), alpha=%s, transparent=%d, opaque=%d, corners_clear=%s, colours=%d" % [r6_name, str(got), str(want), str(has_alpha), transparent, opaque, str(corners_clear), colors.size()])
+			_failed += 1
+	_assert(r6_ok == round6_expected.size(), "All %d Round 6 painted textures load with alpha, clear corners and expected size" % round6_expected.size())
+
 	if _failed > 0:
 		printerr("=== ASSET SUITE FAILED (%d failures) ===" % _failed)
 		quit(1)
