@@ -4,7 +4,9 @@ extends Control
 signal closed
 signal fight_requested(expedition_sim: SimExpedition, node_data: Dictionary)
 
-const WoodTheme = preload("res://presentation/wood_theme.gd")
+const SimExpedition = preload("res://sim/expedition.gd")
+const SimSaveManager = preload("res://sim/save_manager.gd")
+const ClowderLocalization = preload("res://presentation/localization.gd")
 
 var expedition: SimExpedition = null
 var save_manager: SimSaveManager = null
@@ -50,7 +52,7 @@ func _build_ui() -> void:
 	panel.offset_right = 430
 	panel.offset_top = -280
 	panel.offset_bottom = 280
-	panel.add_theme_stylebox_override("panel", WoodTheme.make_panel_box())
+	panel.add_theme_stylebox_override("panel", _make_panel_style())
 	add_child(panel)
 
 	var root := VBoxContainer.new()
@@ -257,3 +259,13 @@ func _on_enter_node(node_id: String) -> void:
 		fight_requested.emit(expedition, res.get("node", {}))
 	else:
 		_refresh()
+
+
+func _make_panel_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.12, 0.09, 0.96)
+	sb.border_color = Color(0.74, 0.56, 0.34, 1.0)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(14)
+	return sb

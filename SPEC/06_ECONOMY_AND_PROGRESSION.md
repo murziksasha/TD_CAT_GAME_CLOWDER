@@ -179,3 +179,10 @@ To keep the in-match Kibble curve tight and prevent passive hoarding or a single
 - **Data-Driven Scaling (`content/rounds/endless.json`, `sim/endless.gd`):** Continues past any mode's final round with deterministic wave selection, +7.5% compound HP growth per endless wave, +1.5%/wave speed growth capped at `1.75x`, count growth capped at `2.2x`, tactical squads every 3 waves, and rotating bosses every 5 waves (plated from wave +15).
 - **Anti-Farming Reward Policy:** Awards small Fishcoin only at every 10th endless round cleared (`15, 20, 25...` capped at `120 Fishcoin` per run) and strictly **0 Golden Bones** (`golden_bones_cap: 0`). Enforced by Balance Gate 19 in `tools/balance_runner.py`.
 - **Per-Map Endless Leaderboard (`sim/leaderboard_manager.gd`, `presentation/leaderboard_modal.gd`):** Persists top-10 per-map endless records (`best_round`, `endless_cleared`, `cats_used`, `hero`, `date`) and exposes a dedicated **Endless Records** tab alongside Top 100.
+
+
+## Round 6 Economy & Progression Notes (2027 Trends)
+
+- **No Third Currency:** Expeditions use in-run **Kibble** for card plays and shops, plus an XP progress meter for meta-unlock tiers (not a spendable currency).
+- **Cat Yard Offline Cap:** Produces only **Fishcoin** (never Golden Bones), capped at **12 hours** offline and **180 Fishcoin** accumulated, with backward-clock anti-cheat refusal. Buildings are 100% stat-neutral.
+- **2-Week Mythic Skin Pacing Preserved:** Daily Seeded Run and Cat Yard award only Fishcoin, keeping Golden Bones pacing (~10–14 days to first mythic skin) validated by `tools/balance_runner.py`.

@@ -3,7 +3,9 @@ extends Control
 
 signal closed
 
-const WoodTheme = preload("res://presentation/wood_theme.gd")
+const SimCatYard = preload("res://sim/cat_yard.gd")
+const SimSaveManager = preload("res://sim/save_manager.gd")
+const ClowderLocalization = preload("res://presentation/localization.gd")
 
 var yard: SimCatYard = null
 var save_manager: SimSaveManager = null
@@ -54,7 +56,7 @@ func _build_ui() -> void:
 	panel.offset_right = 410
 	panel.offset_top = -260
 	panel.offset_bottom = 260
-	panel.add_theme_stylebox_override("panel", WoodTheme.make_panel_box())
+	panel.add_theme_stylebox_override("panel", _make_panel_style())
 	add_child(panel)
 
 	var root := VBoxContainer.new()
@@ -110,7 +112,7 @@ func _on_collect() -> void:
 	if save_manager == null:
 		return
 	var now_unix := int(Time.get_unix_time_from_system())
-	yard.collect_fishcoin(_yard_state(), save_manager.data, now_unix)
+	yard.collect_fishcoin(_yard_state(), save_manager.data.get("economy", {}), now_unix)
 	save_manager.save_profile()
 	_refresh()
 
@@ -120,8 +122,8 @@ func _refresh() -> void:
 	var now_unix := int(Time.get_unix_time_from_system())
 	var pend := yard.compute_pending_fishcoin(st, now_unix)
 	var rate := yard.compute_hourly_rate(st)
-	var fc := int(save_manager.data.get("fishcoin", 0)) if save_manager != null else 0
-	var gb := int(save_manager.data.get("golden_bones", 0)) if save_manager != null else 0
+	var fc := int(save_manager.data.get("economy", {}).get("fishcoin", 0)) if save_manager != null else 0
+	var gb := int(save_manager.data.get("economy", {}).get("golden_bones", 0)) if save_manager != null else 0
 	_info_lbl.text = "Fishcoin: %d | Golden Bones: %d | Rate: %.0f FC/h (12h / 180 FC cap) | Selected: %s" % [fc, gb, rate, selected_building]
 	_collect_btn.text = "%s (+%d FC)" % [_t("yard.collect", "Collect"), int(pend["pending"])]
 	_collect_btn.disabled = int(pend["pending"]) <= 0
@@ -139,7 +141,7 @@ func _refresh() -> void:
 				var y := gy
 				b.pressed.connect(func():
 					if save_manager != null:
-						yard.place_building(_yard_state(), save_manager.data, selected_building, x, y, int(Time.get_unix_time_from_system()))
+						yard.place_building(_yard_state(), save_manager.data.get("economy", {}), selected_building, x, y, int(Time.get_unix_time_from_system()))
 						save_manager.save_profile()
 						_refresh()
 				)
@@ -150,8 +152,18 @@ Lv.%d (Upg)" % [str(placed["id"]), int(placed["level"])]
 				var y := gy
 				b.pressed.connect(func():
 					if save_manager != null:
-						yard.upgrade_building(_yard_state(), save_manager.data, x, y)
+						yard.upgrade_building(_yard_state(), save_manager.data.get("economy", {}), x, y)
 						save_manager.save_profile()
 						_refresh()
 				)
 			_grid.add_child(b)
+
+
+func _make_panel_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.12, 0.09, 0.96)
+	sb.border_color = Color(0.74, 0.56, 0.34, 1.0)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(14)
+	return sb

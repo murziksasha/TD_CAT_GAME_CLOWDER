@@ -22,6 +22,10 @@ const ClowderLocalization = preload("res://presentation/localization.gd")
 const SimSaveManager = preload("res://sim/save_manager.gd")
 const AlmanacModal = preload("res://presentation/almanac_modal.gd")
 const TitleMenu = preload("res://presentation/title_menu.gd")
+const ExpeditionModal = preload("res://presentation/expedition_modal.gd")
+const CatYardModal = preload("res://presentation/cat_yard_modal.gd")
+const DailySeededRunModal = preload("res://presentation/daily_seeded_run_modal.gd")
+const DeckLayoutProfile = preload("res://presentation/deck_layout.gd")
 const MapSelectModal = preload("res://presentation/map_select_modal.gd")
 const MapConstructorModal = preload("res://presentation/map_constructor_modal.gd")
 const MenuMotion = preload("res://presentation/menu_motion.gd")
@@ -1871,7 +1875,12 @@ func _setup_meta_screens() -> void:
 	title_menu.visible = (DisplayServer.get_name() != "headless")
 	title_menu.leaderboard_pressed.connect(_open_leaderboard)
 	title_menu.stats_pressed.connect(_open_stats_modal)
+	title_menu.expedition_pressed.connect(_open_expedition_modal)
+	title_menu.cat_yard_pressed.connect(_open_cat_yard_modal)
+	title_menu.daily_run_pressed.connect(_open_daily_run_modal)
 	$CanvasLayer/HUD.add_child(title_menu)
+	if save_mgr != null and save_mgr.data.has("power_settings"):
+		DeckLayoutProfile.apply_power_settings(save_mgr.data["power_settings"])
 
 	title_menu.play_pressed.connect(_open_map_select)
 	title_menu.story_pressed.connect(_open_story_modal)
@@ -3982,3 +3991,35 @@ func _draw_gamepad_overlay() -> void:
 			var lbl := "%s %s" % [pair[0], pair[1]]
 			PresentationGamepadInput.draw_prompt_badge(self, Vector2(px, py), lbl, JOY_BUTTON_A if is_gp else -1, lay)
 			px += maxf(68.0, float(lbl.length()) * 7.8 + 18.0)
+
+
+func _open_expedition_modal() -> void:
+	var m := ExpeditionModal.new()
+	m.setup(save_mgr, localization)
+	m.closed.connect(func(): m.queue_free())
+	$CanvasLayer/HUD.add_child(m)
+
+
+func _open_cat_yard_modal() -> void:
+	var m := CatYardModal.new()
+	m.setup(save_mgr, localization)
+	m.closed.connect(func():
+		if title_menu != null:
+			title_menu.update_profile_display(save_mgr)
+		m.queue_free()
+	)
+	$CanvasLayer/HUD.add_child(m)
+
+
+func _open_daily_run_modal() -> void:
+	var m := DailySeededRunModal.new()
+	m.setup(save_mgr, localization)
+	m.closed.connect(func(): m.queue_free())
+	$CanvasLayer/HUD.add_child(m)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		var ps: Dictionary = save_mgr.data.get("power_settings", {}) if save_mgr != null else {}
+		if bool(ps.get("pause_on_focus_loss", true)) and sim != null and not match_paused:
+			match_paused = true

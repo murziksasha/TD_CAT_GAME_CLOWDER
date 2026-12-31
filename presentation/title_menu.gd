@@ -22,6 +22,9 @@ signal settings_pressed
 signal leaderboard_pressed
 signal stats_pressed
 signal coop_pressed
+signal expedition_pressed
+signal cat_yard_pressed
+signal daily_run_pressed
 
 var build_btn: Button
 var daily_btn: Button
@@ -181,6 +184,18 @@ func _build_ui() -> void:
 	_add_menu_btn(center_vbox, "Lifetime Stats", func():
 		stats_pressed.emit()
 	, Color(0.62, 0.86, 0.98))
+
+	_add_menu_btn(center_vbox, "Expeditions (Deckbuilder)", func():
+		expedition_pressed.emit()
+	, Color(0.95, 0.65, 0.35))
+
+	_add_menu_btn(center_vbox, "Cat Yard (Cozy Hub)", func():
+		cat_yard_pressed.emit()
+	, Color(0.55, 0.90, 0.65))
+
+	_add_menu_btn(center_vbox, "Daily Seeded Run", func():
+		daily_run_pressed.emit()
+	, Color(0.98, 0.88, 0.42))
 
 	_add_menu_btn(center_vbox, "Co-op Mode", func():
 		coop_pressed.emit()

@@ -4,7 +4,9 @@ extends Control
 signal closed
 signal run_requested(config: Dictionary, is_practice: bool)
 
-const WoodTheme = preload("res://presentation/wood_theme.gd")
+const SimDailySeededRun = preload("res://sim/daily_seeded_run.gd")
+const SimSaveManager = preload("res://sim/save_manager.gd")
+const ClowderLocalization = preload("res://presentation/localization.gd")
 
 var save_manager: SimSaveManager = null
 var localization: ClowderLocalization = null
@@ -56,7 +58,7 @@ func _build_ui() -> void:
 	panel.offset_right = 360
 	panel.offset_top = -250
 	panel.offset_bottom = 250
-	panel.add_theme_stylebox_override("panel", WoodTheme.make_panel_box())
+	panel.add_theme_stylebox_override("panel", _make_panel_style())
 	add_child(panel)
 
 	var root := VBoxContainer.new()
@@ -126,3 +128,13 @@ Streak: %d (Best: %d)" % [
 		_share_box.text = SimDailySeededRun.build_share_text(_utc_date, _config, hist[_utc_date])
 	else:
 		_share_box.text = _t("daily_run.no_result", "Complete today's scored run to generate your shareable Wordle grid.")
+
+
+func _make_panel_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.12, 0.09, 0.96)
+	sb.border_color = Color(0.74, 0.56, 0.34, 1.0)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(14)
+	return sb
