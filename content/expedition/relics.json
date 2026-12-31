@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "relics": [
+    {
+      "id": "brass_bell",
+      "name_key": "exp.relic.brass_bell.name",
+      "desc_key": "exp.relic.brass_bell.desc",
+      "rarity": "rare",
+      "unlock_tier": 0,
+      "effect_type": "max_energy",
+      "value": 1,
+      "power_weight": 1.15
+    },
+    {
+      "id": "lucky_whisker",
+      "name_key": "exp.relic.lucky_whisker.name",
+      "desc_key": "exp.relic.lucky_whisker.desc",
+      "rarity": "uncommon",
+      "unlock_tier": 0,
+      "effect_type": "hand_size",
+      "value": 1,
+      "power_weight": 1.08
+    },
+    {
+      "id": "tin_kettle",
+      "name_key": "exp.relic.tin_kettle.name",
+      "desc_key": "exp.relic.tin_kettle.desc",
+      "rarity": "common",
+      "unlock_tier": 0,
+      "effect_type": "starting_kibble",
+      "value": 45,
+      "power_weight": 1.05
+    },
+    {
+      "id": "velvet_collar",
+      "name_key": "exp.relic.velvet_collar.name",
+      "desc_key": "exp.relic.velvet_collar.desc",
+      "rarity": "common",
+      "unlock_tier": 0,
+      "effect_type": "attack_speed_pct",
+      "value": 0.1,
+      "power_weight": 1.1
+    },
+    {
+      "id": "sharp_claws",
+      "name_key": "exp.relic.sharp_claws.name",
+      "desc_key": "exp.relic.sharp_claws.desc",
+      "rarity": "common",
+      "unlock_tier": 0,
+      "effect_type": "damage_pct",
+      "value": 0.1,
+      "power_weight": 1.1
+    },
+    {
+      "id": "alley_compass",
+      "name_key": "exp.relic.alley_compass.name",
+      "desc_key": "exp.relic.alley_compass.desc",
+      "rarity": "common",
+      "unlock_tier": 0,
+      "effect_type": "fishcoin_bonus_pct",
+      "value": 0.15,
+      "power_weight": 1.02
+    },
+    {
+      "id": "warm_blanket",
+      "name_key": "exp.relic.warm_blanket.name",
+      "desc_key": "exp.relic.warm_blanket.desc",
+      "rarity": "common",
+      "unlock_tier": 0,
+      "effect_type": "max_lives",
+      "value": 5,
+      "power_weight": 1.05
+    },
+    {
+      "id": "yarn_spool",
+      "name_key": "exp.relic.yarn_spool.name",
+      "desc_key": "exp.relic.yarn_spool.desc",
+      "rarity": "uncommon",
+      "unlock_tier": 0,
+      "effect_type": "free_first_spell",
+      "value": 1,
+      "power_weight": 1.12
+    },
+    {
+      "id": "fish_hook",
+      "name_key": "exp.relic.fish_hook.name",
+      "desc_key": "exp.relic.fish_hook.desc",
+      "rarity": "common",
+      "unlock_tier": 0,
+      "effect_type": "no_leak_kibble",
+      "value": 14,
+      "power_weight": 1.07
+    },
+    {
+      "id": "iron_thimble",
+      "name_key": "exp.relic.iron_thimble.name",
+      "desc_key": "exp.relic.iron_thimble.desc",
+      "rarity": "common",
+      "unlock_tier": 0,
+      "effect_type": "leak_shield",
+      "value": 1,
+      "power_weight": 1.06
+    },
+    {
+      "id": "catnip_pouch",
+      "name_key": "exp.relic.catnip_pouch.name",
+      "desc_key": "exp.relic.catnip_pouch.desc",
+      "rarity": "uncommon",
+      "unlock_tier": 1,
+      "effect_type": "building_radius_pct",
+      "value": 0.25,
+      "power_weight": 1.08
+    },
+    {
+      "id": "silver_spoon",
+      "name_key": "exp.relic.silver_spoon.name",
+      "desc_key": "exp.relic.silver_spoon.desc",
+      "rarity": "uncommon",
+      "unlock_tier": 1,
+      "effect_type": "shop_discount_pct",
+      "value": 0.15,
+      "power_weight": 1.06
+    },
+    {
+      "id": "ember_charm",
+      "name_key": "exp.relic.ember_charm.name",
+      "desc_key": "exp.relic.ember_charm.desc",
+      "rarity": "uncommon",
+      "unlock_tier": 1,
+      "effect_type": "blast_damage_pct",
+      "value": 0.15,
+      "power_weight": 1.09
+    },
+    {
+      "id": "frost_bell",
+      "name_key": "exp.relic.frost_bell.name",
+      "desc_key": "exp.relic.frost_bell.desc",
+      "rarity": "uncommon",
+      "unlock_tier": 2,
+      "effect_type": "slow_duration_pct",
+      "value": 0.2,
+      "power_weight": 1.08
+    },
+    {
+      "id": "astral_lens",
+      "name_key": "exp.relic.astral_lens.name",
+      "desc_key": "exp.relic.astral_lens.desc",
+      "rarity": "uncommon",
+      "unlock_tier": 2,
+      "effect_type": "range_pct",
+      "value": 0.12,
+      "power_weight": 1.09
+    },
+    {
+      "id": "merchants_ledger",
+      "name_key": "exp.relic.merchants_ledger.name",
+      "desc_key": "exp.relic.merchants_ledger.desc",
+      "rarity": "rare",
+      "unlock_tier": 2,
+      "effect_type": "extra_reward_choice",
+      "value": 1,
+      "power_weight": 1.1
+    },
+    {
+      "id": "campfire_flint",
+      "name_key": "exp.relic.campfire_flint.name",
+      "desc_key": "exp.relic.campfire_flint.desc",
+      "rarity": "common",
+      "unlock_tier": 3,
+      "effect_type": "campfire_heal_bonus",
+      "value": 4,
+      "power_weight": 1.05
+    },
+    {
+      "id": "golden_crumb",
+      "name_key": "exp.relic.golden_crumb.name",
+      "desc_key": "exp.relic.golden_crumb.desc",
+      "rarity": "rare",
+      "unlock_tier": 3,
+      "effect_type": "elite_bonus_kibble",
+      "value": 60,
+      "power_weight": 1.11
+    },
+    {
+      "id": "shadow_cloak",
+      "name_key": "exp.relic.shadow_cloak.name",
+      "desc_key": "exp.relic.shadow_cloak.desc",
+      "rarity": "rare",
+      "unlock_tier": 4,
+      "effect_type": "first_cat_discount_pct",
+      "value": 0.2,
+      "power_weight": 1.13
+    },
+    {
+      "id": "crown_of_clowder",
+      "name_key": "exp.relic.crown_of_clowder.name",
+      "desc_key": "exp.relic.crown_of_clowder.desc",
+      "rarity": "boss",
+      "unlock_tier": 4,
+      "effect_type": "boss_damage_pct",
+      "value": 0.15,
+      "power_weight": 1.16
+    }
+  ]
+}
