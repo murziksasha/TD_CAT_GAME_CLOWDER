@@ -568,5 +568,10 @@
   "exp.fight.wave_cleared": "Wave cleared! +{kibble} Kibble.",
   "exp.fight.won": "Fight won!",
   "exp.fight.lost": "The expedition is over.",
-  "exp.fight.continue": "Continue"
+  "exp.fight.continue": "Continue",
+  "exp.aura.attack_speed": "+{pct}% attack speed ({building})",
+  "exp.aura.damage_bonus": "+{pct}% damage ({building})",
+  "exp.aura.range_bonus": "+{pct}% range ({building})",
+  "exp.aura.building_info": "{building} · aura radius {radius} · cats buffed: {count}",
+  "exp.aura.cat_none": "{cat}: no building aura"
 }

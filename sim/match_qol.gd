@@ -79,6 +79,7 @@ func undo_last_build(sim) -> Dictionary:
 		sim.economy.kibble += price
 	sim.total_kibble_spent = maxi(0, sim.total_kibble_spent - price)
 	sim._update_aura_buffs()
+	sim.mark_expedition_auras_dirty()
 	return {"ok": true, "kind": kind, "tower_id": tid, "refund": price}
 
 

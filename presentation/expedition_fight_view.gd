@@ -54,6 +54,17 @@ var _mice: Dictionary = {}
 var _rats: Dictionary = {}
 var _accum: float = 0.0
 var _hover: Vector2 = Vector2(-1, -1)
+## Building whose radius is shown because it is hovered or tapped (-1 = none).
+var inspected_building: int = -1
+var inspected_cat_id: int = -1
+## Info line for the inspected building / cat (aura bonuses), shown under the alley.
+var inspect_lbl: Label = null
+
+const AURA_COLORS := {
+	"attack_speed": Color(1.0, 0.82, 0.3),
+	"damage_bonus": Color(1.0, 0.45, 0.35),
+	"range_bonus": Color(0.55, 0.8, 1.0),
+}
 var _result_box: VBoxContainer = null
 
 
@@ -199,6 +210,12 @@ func _build_ui() -> void:
 	msg_lbl.add_theme_font_size_override("font_size", 13)
 	msg_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.65))
 	root.add_child(msg_lbl)
+	inspect_lbl = Label.new()
+	inspect_lbl.name = "FightInspect"
+	inspect_lbl.add_theme_font_size_override("font_size", 13)
+	inspect_lbl.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
+	inspect_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(inspect_lbl)
 
 	var hand_scroll := ScrollContainer.new()
 	hand_scroll.name = "FightHand"
@@ -239,17 +256,47 @@ func _draw_canvas() -> void:
 	canvas.position = _world_offset()
 	canvas.scale = Vector2(s, s)
 	_world_draw.draw_world(canvas, _grass, _cobble, _props, match_sim, 0.0)
-	# aura buildings
-	for b in expedition.placed_buildings:
+	# aura buildings: the radius ring is shown for the hovered / tapped building
+	# (and faintly for every aura building so players can read the layout).
+	var hover_b := _building_at(_hover) if _hover.x >= 0.0 else -1
+	for bi in range(expedition.placed_buildings.size()):
+		var b: Dictionary = expedition.placed_buildings[bi]
 		var bp := Vector2(float(b.get("x", 0.0)), float(b.get("y", 0.0)))
-		var rad := float(b.get("radius", 0.0))
+		var rad: float = expedition.get_building_radius(b)
+		var shown := bi == hover_b or bi == inspected_building
+		var col: Color = AURA_COLORS.get(str(b.get("aura_type", "")), Color(1.0, 0.85, 0.4))
 		if rad > 0.0:
-			canvas.draw_circle(bp, rad, Color(1.0, 0.85, 0.4, 0.12))
-			canvas.draw_arc(bp, rad, 0, TAU, 48, Color(1.0, 0.85, 0.4, 0.6), 2.0, true)
+			canvas.draw_circle(bp, rad, Color(col.r, col.g, col.b, 0.16 if shown else 0.05))
+			canvas.draw_arc(bp, rad, 0, TAU, 64, Color(col.r, col.g, col.b, 0.95 if shown else 0.35), 3.0 if shown else 1.5, true)
+		if shown:
+			canvas.draw_arc(bp, 36.0, 0, TAU, 32, Color(1, 1, 1, 0.8), 2.0, true)
 		var tex: Texture2D = Round6Art.card_art({"type": "building", "building_id": str(b.get("building_id", ""))})
 		if tex != null:
 			canvas.draw_texture_rect(tex, Rect2(bp - Vector2(32, 48), Vector2(64, 64)), false)
 	_actor_draw.draw_actors(canvas, match_sim, {}, null, false, _cats, _mice, _rats)
+	# cats buffed by a building aura get a small colored ring at their feet
+	for t in match_sim.towers:
+		if not t.has_building_aura():
+			continue
+		var srcs: Array = t.building_aura_sources
+		var n := srcs.size()
+		for k in range(n):
+			var c: Color = AURA_COLORS.get(str(srcs[k].get("aura_type", "")), Color(1, 0.85, 0.4))
+			var rr := 24.0 + 4.0 * k
+			if n == 1:
+				canvas.draw_arc(t.position + Vector2(0, 6), rr, 0, TAU, 32, Color(c.r, c.g, c.b, 0.85), 2.5, true)
+			else:
+				var a0 := TAU * float(k) / float(n)
+				canvas.draw_arc(t.position + Vector2(0, 6), 24.0, a0 + 0.12, a0 + TAU / float(n) - 0.12, 16, Color(c.r, c.g, c.b, 0.9), 3.0, true)
+		# tiny badge above the cat
+		var badge: Vector2 = t.position + Vector2(20, -34)
+		canvas.draw_circle(badge, 6.0, Color(0.1, 0.08, 0.05, 0.8))
+		var bc: Color = AURA_COLORS.get(str(srcs[0].get("aura_type", "")), Color(1, 0.85, 0.4))
+		canvas.draw_circle(badge, 4.0, bc)
+	if inspected_cat_id >= 0:
+		for t in match_sim.towers:
+			if t.instance_id == inspected_cat_id:
+				canvas.draw_arc(t.position, t.get_effective_range(), 0, TAU, 64, Color(1, 1, 1, 0.35), 1.5, true)
 	# placement preview
 	if selected_hand >= 0 and _hover.x >= 0.0 and selected_hand < expedition.hand.size():
 		var inst: Dictionary = expedition.hand[selected_hand]
@@ -276,13 +323,19 @@ func _on_world_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
 		_hover = _to_world(ev.position)
 		world.queue_redraw()
+		if inspect_lbl != null and not finished:
+			inspect_lbl.text = inspect_text()
 	elif ev is InputEventMouseButton and ev.pressed:
 		if ev.button_index == MOUSE_BUTTON_RIGHT:
 			selected_hand = -1
+			inspected_building = -1
+			inspected_cat_id = -1
 			refresh()
 			return
 		if ev.button_index == MOUSE_BUTTON_LEFT and selected_hand >= 0:
 			play_selected(_to_world(ev.position))
+		elif ev.button_index == MOUSE_BUTTON_LEFT:
+			inspect_at(_to_world(ev.position))
 
 
 func select_hand(i: int) -> void:
@@ -313,7 +366,13 @@ func play_selected(pos: Vector2) -> Dictionary:
 		refresh()
 		return {"ok": false, "reason": "bad_spot"}
 	var before: int = match_sim.towers.size()
+	var buildings_before: int = expedition.placed_buildings.size()
 	var res: Dictionary = expedition.play_card(idx, pos, match_sim)
+	if bool(res.get("ok", false)) and ctype == "building" and expedition.placed_buildings.size() > buildings_before:
+		# Mirror the building into the fight sim so its aura buffs cats (and replays).
+		var rm: float = float(expedition.get_combat_modifiers().get("building_radius_mult", 1.0))
+		match_sim.place_expedition_building(expedition.placed_buildings[expedition.placed_buildings.size() - 1], rm)
+		inspected_building = expedition.placed_buildings.size() - 1
 	if not bool(res.get("ok", false)):
 		var reason := str(res.get("reason", ""))
 		if reason == "not_enough_energy":
@@ -331,6 +390,109 @@ func play_selected(pos: Vector2) -> Dictionary:
 	refresh()
 	state_changed.emit()
 	return res
+
+
+func _building_at(pos: Vector2) -> int:
+	if expedition == null or pos.x < 0.0:
+		return -1
+	var best := -1
+	var best_d := 40.0
+	for i in range(expedition.placed_buildings.size()):
+		var b: Dictionary = expedition.placed_buildings[i]
+		var bp := Vector2(float(b.get("x", 0.0)), float(b.get("y", 0.0)))
+		var d := bp.distance_to(pos + Vector2(0, 16))
+		d = minf(d, bp.distance_to(pos))
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+func _cat_at(pos: Vector2):
+	if match_sim == null:
+		return null
+	var best = null
+	var best_d := 32.0
+	for t in match_sim.towers:
+		var d: float = t.position.distance_to(pos)
+		if d < best_d:
+			best_d = d
+			best = t
+	return best
+
+
+## Tap / click on the alley with no card selected: inspect a building (shows
+## its radius) or a cat (shows its active building aura bonuses).
+func inspect_at(pos: Vector2) -> void:
+	inspected_building = _building_at(pos)
+	inspected_cat_id = -1
+	if inspected_building < 0:
+		var t = _cat_at(pos)
+		if t != null:
+			inspected_cat_id = t.instance_id
+	refresh()
+	if world != null:
+		world.queue_redraw()
+
+
+func _building_name(building_id: String) -> String:
+	return _t("exp.card.bld_%s.name" % building_id, building_id.capitalize())
+
+
+## Localized "+15% attack speed (Scratching Post)" lines for a cat.
+func building_aura_lines(tower) -> Array[String]:
+	var out: Array[String] = []
+	if tower == null or match_sim == null:
+		return out
+	for s in match_sim.get_tower_building_auras(tower):
+		var atype := str(s.get("aura_type", ""))
+		var pct := int(round(float(s.get("value", 0.0)) * 100.0))
+		var bname := _building_name(str(s.get("building_id", "")))
+		match atype:
+			"attack_speed":
+				out.append(_t("exp.aura.attack_speed", "+{pct}% attack speed ({building})", {"pct": pct, "building": bname}))
+			"damage_bonus":
+				out.append(_t("exp.aura.damage_bonus", "+{pct}% damage ({building})", {"pct": pct, "building": bname}))
+			"range_bonus":
+				out.append(_t("exp.aura.range_bonus", "+{pct}% range ({building})", {"pct": pct, "building": bname}))
+	return out
+
+
+func inspect_text() -> String:
+	if expedition == null:
+		return ""
+	var hover_b := _building_at(_hover) if _hover.x >= 0.0 else -1
+	var bi := hover_b if hover_b >= 0 else inspected_building
+	if bi >= 0 and bi < expedition.placed_buildings.size():
+		var b: Dictionary = expedition.placed_buildings[bi]
+		var bname := _building_name(str(b.get("building_id", "")))
+		var rad: float = expedition.get_building_radius(b)
+		var buffed := 0
+		if match_sim != null and rad > 0.0:
+			var bp := Vector2(float(b.get("x", 0.0)), float(b.get("y", 0.0)))
+			for t in match_sim.towers:
+				if t.position.distance_to(bp) <= rad:
+					buffed += 1
+		if rad > 0.0:
+			return _t("exp.aura.building_info", "{building} · aura radius {radius} · cats buffed: {count}", {"building": bname, "radius": int(round(rad)), "count": buffed})
+		return bname
+	var cat = null
+	if match_sim != null:
+		if inspected_cat_id >= 0:
+			for t in match_sim.towers:
+				if t.instance_id == inspected_cat_id:
+					cat = t
+		if _hover.x >= 0.0:
+			var hc = _cat_at(_hover)
+			if hc != null:
+				cat = hc
+	if cat != null:
+		var lines := building_aura_lines(cat)
+		var cname := str(cat.cat_name) if "cat_name" in cat and not str(cat.cat_name).is_empty() else str(cat.cat_id).capitalize()
+		if lines.is_empty():
+			return _t("exp.aura.cat_none", "{cat}: no building aura", {"cat": cname})
+		return "%s: %s" % [cname, " · ".join(lines)]
+	return ""
 
 
 func _card_name(card_id: String) -> String:
@@ -416,6 +578,8 @@ func refresh() -> void:
 		start_btn.text = _t("exp.fight.next_wave", "Next Wave")
 		start_btn.disabled = finished
 	msg_lbl.text = last_message if not finished else ""
+	if inspect_lbl != null:
+		inspect_lbl.text = "" if finished else inspect_text()
 	for c in hand_row.get_children():
 		hand_row.remove_child(c)
 		c.queue_free()

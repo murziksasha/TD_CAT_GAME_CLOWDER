@@ -568,5 +568,10 @@
   "exp.fight.wave_cleared": "Хвилю пройдено! +{kibble} корму.",
   "exp.fight.won": "Бій виграно!",
   "exp.fight.lost": "Експедицію завершено.",
-  "exp.fight.continue": "Далі"
+  "exp.fight.continue": "Далі",
+  "exp.aura.attack_speed": "+{pct}% до швидкості атаки ({building})",
+  "exp.aura.damage_bonus": "+{pct}% до шкоди ({building})",
+  "exp.aura.range_bonus": "+{pct}% до дальності ({building})",
+  "exp.aura.building_info": "{building} · радіус аури {radius} · котів підсилено: {count}",
+  "exp.aura.cat_none": "{cat}: без аури будівель"
 }

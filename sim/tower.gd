@@ -52,6 +52,18 @@ var aura_grant_night_eye: bool = false
 var aura_crit_bonus: float = 0.0
 var aura_sources: Array[int] = []
 
+# Expedition building auras (sim/match.gd refresh_expedition_building_auras).
+# Same-type building auras do not stack: the strongest one applies.
+# Different types stack, and building auras stack with cat/brew/ruleset buffs.
+var building_speed_bonus: float = 0.0
+var building_damage_bonus: float = 0.0
+var building_range_bonus: float = 0.0
+## Active building aura bonuses: [{aura_type, value, building_id}]
+var building_aura_sources: Array = []
+## Fractional damage carried between attacks so a +12% bonus is exact on average
+## even though hits deal whole damage points.
+var building_damage_carry: float = 0.0
+
 # Persistent support received from Bub. Recomputed by SimMatch so it never
 # stacks additively with another Brew source.
 var brew_damage_bonus: int = 0
@@ -184,10 +196,27 @@ func get_effective_pierce() -> int:
 	return pierce + aura_pierce_bonus + brew_pierce_bonus
 
 func get_effective_range() -> float:
-	return range_radius * (1.0 + aura_range_mult + brew_range_mult + ruleset_range_mult)
+	return range_radius * (1.0 + aura_range_mult + brew_range_mult + ruleset_range_mult + building_range_bonus)
 
 func get_effective_cooldown() -> float:
-	return cooldown / maxf(0.1, 1.0 + aura_speed_mult + brew_speed_mult + ruleset_speed_mult)
+	return cooldown / maxf(0.1, 1.0 + aura_speed_mult + brew_speed_mult + ruleset_speed_mult + building_speed_bonus)
+
+func get_building_damage_mult() -> float:
+	return 1.0 + building_damage_bonus
+
+## Scales one attack's damage by the Watchtower-style building damage bonus.
+## Whole points are dealt now; the fraction is carried to the next attack, so
+## over N attacks the cat deals floor(total * mult) (within one point of exact).
+func scale_building_damage(amount: int) -> int:
+	if building_damage_bonus == 0.0 or amount <= 0:
+		return amount
+	var scaled := float(amount) * (1.0 + building_damage_bonus) + building_damage_carry
+	var whole := int(floor(scaled + 0.000001))
+	building_damage_carry = scaled - float(whole)
+	return whole
+
+func has_building_aura() -> bool:
+	return not building_aura_sources.is_empty()
 
 func get_effective_projectile_speed() -> float:
 	return projectile_speed * maxf(0.1, 1.0 + ruleset_projectile_speed_mult)
