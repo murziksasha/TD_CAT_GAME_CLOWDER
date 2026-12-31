@@ -199,6 +199,8 @@ func _draw_map_architecture(canvas: CanvasItem, map_key: String, sim: SimMatch =
 	]
 	for i in range(houses.size()):
 		var r := houses[i]
+		# The roof triangle rises 28 px above the wall; keep it inside the map.
+		r.position.y = maxf(r.position.y, 30.0)
 		if not _rect_clears_paths(r, sim):
 			continue
 		canvas.draw_rect(Rect2(r.position + Vector2(7, 8), r.size), Color(0.04, 0.08, 0.08, 0.22))

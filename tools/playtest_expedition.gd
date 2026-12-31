@@ -288,6 +288,11 @@ func _run() -> void:
 	_main = packed.instantiate()
 	root.add_child(_main)
 	await _frames(10)
+	if DisplayServer.get_name() == "headless" and "title_menu" in _main and _main.title_menu != null:
+		# main.gd hides the title menu under the headless display (test harnesses
+		# boot straight into a match); show it so the scripted session starts there.
+		_main.title_menu.visible = true
+		await _frames(3)
 	_check(_find_button(root, "Expeditions") != null, "Title menu shows the Expeditions button")
 	await _shot("01_title_menu")
 

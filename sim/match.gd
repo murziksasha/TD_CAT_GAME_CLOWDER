@@ -2261,7 +2261,7 @@ func apply_expedition_spell(trick_id: String, target_pos: Vector2, effect: Dicti
 		_:
 			return {"success": false, "reason": "unknown_spell"}
 	_note_presentation("trick", {"id": trick_id, "x": target_pos.x, "y": target_pos.y})
-	replay.log_action(tick_counter, "expedition_spell", {"trick_id": trick_id, "x": target_pos.x, "y": target_pos.y, "upgraded": upgraded})
+	replay.log_action(tick_counter, "expedition_spell", {"trick_id": trick_id, "x": target_pos.x, "y": target_pos.y, "upgraded": upgraded, "effect": effect.duplicate(true)})
 	return {"success": true, "trick_id": trick_id}
 
 

@@ -29,6 +29,8 @@ var _deck_lbl: Label = null
 var _relic_bar: HBoxContainer = null
 var _cards_title: Label = null
 var _cards_row: HBoxContainer = null
+var _cards_scroll: ScrollContainer = null
+var _cards_margin: MarginContainer = null
 var _show_deck: bool = false
 var _deck_toggle: Button = null
 var _map_scroll: ScrollContainer = null
@@ -186,7 +188,14 @@ func _build_ui() -> void:
 	# Always reserve the horizontal scrollbar so long decks never clip card bottoms.
 	cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	cards_scroll.custom_minimum_size = Vector2(0, 176.0 * _card_scale() + 20.0)
-	root.add_child(cards_scroll)
+	_cards_scroll = cards_scroll
+	_cards_margin = MarginContainer.new()
+	_cards_margin.name = "CardStripMargin"
+	_cards_margin.add_theme_constant_override("margin_right", 0)
+	root.add_child(_cards_margin)
+	_cards_margin.add_child(cards_scroll)
+	cards_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cards_margin.resized.connect(_snap_card_strip)
 	_cards_row = HBoxContainer.new()
 	_cards_row.name = "Cards"
 	_cards_row.add_theme_constant_override("separation", 8)
@@ -287,7 +296,24 @@ func _clear(node: Node) -> void:
 		c.queue_free()
 
 
+## Trims the deck strip's right edge so it always ends between two cards:
+## a long deck scrolls, but no card is ever sliced in half at the panel edge.
+func _snap_card_strip() -> void:
+	if _cards_margin == null or _cards_scroll == null:
+		return
+	var avail := _cards_margin.size.x - float(_cards_margin.get_theme_constant("margin_right"))
+	if avail < 200.0:
+		return
+	var pitch := CardView.BASE_SIZE.x * _card_scale() + 8.0
+	var n := floorf((avail + 8.0) / pitch)
+	var used := n * pitch - 8.0
+	var extra := int(round(avail - used))
+	if extra != _cards_margin.get_theme_constant("margin_right"):
+		_cards_margin.add_theme_constant_override("margin_right", maxi(0, extra))
+
+
 func _refresh() -> void:
+	_snap_card_strip()
 	var meta: Dictionary = save_manager.data.get("expedition_meta", SimExpedition.default_meta()) if save_manager != null else SimExpedition.default_meta()
 	_meta_lbl.text = "%s: Tier %d | XP: %d | %s: %d" % [
 		_t("exp.meta_tier", "Meta Unlock"),
