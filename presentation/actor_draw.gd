@@ -402,10 +402,10 @@ func _draw_projectiles(canvas: CanvasItem, sim) -> void:
 
 		if projectile.is_explosion:
 			# Biscuit lobbed mortar projectile: visible ballistic parabolic arc!
-			var total_time := float(projectile.get("total_travel_time", 0.4))
-			var left_time := float(projectile.get("travel_time_left", 0.0))
+			var total_time := float(projectile.total_travel_time)
+			var left_time := float(projectile.travel_time_left)
 			var prog := clampf(1.0 - left_time / maxf(0.01, total_time), 0.0, 1.0)
-			var start_p: Vector2 = projectile.get("start_position", projectile.target_position)
+			var start_p: Vector2 = (projectile.start_position if projectile.start_position != Vector2.ZERO else projectile.target_position)
 			var ground_p: Vector2 = start_p.lerp(projectile.target_position, prog)
 			var arc_y := -sin(prog * PI) * 55.0
 			var flight_pos := ground_p + Vector2(0, arc_y)

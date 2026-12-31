@@ -47,6 +47,8 @@ steps.push(
   { name: "Round 6: Daily Seeded Run, 1/Day Rule, Streak & Wordle Share (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_daily_seeded_run.gd"] },
   { name: "Round 6: Steam Deck 16:10 Layout, Photo Mode, Undo, Queue & Auto-Upgrade (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_qol_deck.gd"] },
   { name: "Round 6: Art Wiring, Relic Icons & Expedition/Cat Yard UI Smoke (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_round6_art_ui.gd"] },
+  { name: "Expedition Polish: Card Text, Route Map, Building Art & Cost Badges (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_expedition_polish.gd"] },
+  { name: "Expedition & Cat Yard Scripted Playtest (headless logic)", cmd: "node", args: ["tools/run_playtest.js", "--headless"] },
   { name: "Godot Headless Parse & Boot Check", cmd: godotBin, args: ["--headless", "--path", ".", "--quit"] }
 );
 

@@ -219,6 +219,9 @@ static func apply_action(sim, action: Dictionary) -> void:
 				sim.trigger_tower_ability(t)
 		"use_trick":
 			sim.use_trick(str(p.get("trick_id", "")), Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0))))
+		"expedition_spell":
+			if sim.has_method("apply_expedition_spell"):
+				sim.apply_expedition_spell(str(p.get("trick_id", "")), Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0))), p.get("effect", {}), bool(p.get("upgraded", false)))
 		"clear_obstacle":
 			sim.clear_obstacle(str(p.get("id", "")))
 		"assign_brew":

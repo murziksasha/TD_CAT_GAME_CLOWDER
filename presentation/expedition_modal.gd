@@ -10,6 +10,9 @@ const ClowderLocalization = preload("res://presentation/localization.gd")
 const CardView = preload("res://presentation/expedition_card_view.gd")
 const RelicView = preload("res://presentation/expedition_relic_view.gd")
 const DeckLayout = preload("res://presentation/deck_layout.gd")
+const RouteMap = preload("res://presentation/expedition_route_map.gd")
+const FightView = preload("res://presentation/expedition_fight_view.gd")
+const CardText = preload("res://presentation/expedition_card_text.gd")
 
 const PANEL_SIZE: Vector2 = Vector2(1224, 684)
 
@@ -26,8 +29,13 @@ var _deck_lbl: Label = null
 var _relic_bar: HBoxContainer = null
 var _cards_title: Label = null
 var _cards_row: HBoxContainer = null
+var _cards_scroll: ScrollContainer = null
+var _cards_margin: MarginContainer = null
 var _show_deck: bool = false
 var _deck_toggle: Button = null
+var _map_scroll: ScrollContainer = null
+var route_map = null
+var fight_view = null
 
 
 func setup(p_save: SimSaveManager, p_loc: ClowderLocalization = null) -> void:
@@ -133,7 +141,9 @@ func _build_ui() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
+	_map_scroll = scroll
 
 	_map_box = VBoxContainer.new()
 	_map_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -178,7 +188,14 @@ func _build_ui() -> void:
 	# Always reserve the horizontal scrollbar so long decks never clip card bottoms.
 	cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	cards_scroll.custom_minimum_size = Vector2(0, 176.0 * _card_scale() + 20.0)
-	root.add_child(cards_scroll)
+	_cards_scroll = cards_scroll
+	_cards_margin = MarginContainer.new()
+	_cards_margin.name = "CardStripMargin"
+	_cards_margin.add_theme_constant_override("margin_right", 0)
+	root.add_child(_cards_margin)
+	_cards_margin.add_child(cards_scroll)
+	cards_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cards_margin.resized.connect(_snap_card_strip)
 	_cards_row = HBoxContainer.new()
 	_cards_row.name = "Cards"
 	_cards_row.add_theme_constant_override("separation", 8)
@@ -215,17 +232,7 @@ func _card_name(card_id: String) -> String:
 
 
 func _card_desc(card_id: String, upgraded: bool = false) -> String:
-	var d := _card_def(card_id)
-	var fallback := ""
-	if str(d.get("type", "")) == "building":
-		var v := float(d.get("upgraded_aura_value" if upgraded else "aura_value", 0.0))
-		var vs := ("%d%%" % int(round(v * 100.0))) if v < 1.0 else str(int(v))
-		fallback = "%s %s" % [str(d.get("aura_type", "")).replace("_", " ").capitalize(), vs]
-	elif str(d.get("type", "")) == "cat":
-		fallback = _t("exp.card_type.cat", "Cat")
-	else:
-		fallback = _t("exp.card_type.spell", "Spell")
-	return _t(str(d.get("desc_key", "")), fallback)
+	return CardText.describe(_card_def(card_id), upgraded, localization)
 
 
 func _cost_text(energy: int, kibble: int) -> String:
@@ -235,20 +242,30 @@ func _cost_text(energy: int, kibble: int) -> String:
 	return s
 
 
-func make_card_view(card_id: String, upgraded: bool = false, opts: Dictionary = {}) -> Button:
+func card_opts(card_id: String, upgraded: bool = false) -> Dictionary:
 	var d := _card_def(card_id)
-	var o := opts.duplicate()
+	var o := {}
 	var ec := int(d.get("upgraded_energy_cost" if upgraded else "energy_cost", 1))
 	var kc := int(d.get("upgraded_kibble_cost" if upgraded else "kibble_cost", 0))
-	# The lower panel is narrow: the name line carries the energy cost.
 	o["card_name"] = ("★ " if upgraded else "") + _card_name(card_id)
 	o["name"] = o["card_name"]
-	o["energy_badge"] = "%d%s" % [ec, _t("exp.energy_short", "E")]
-	o["kibble_badge"] = ("%d%s" % [kc, _t("exp.kibble_short", "K")]) if kc > 0 else ""
-	o["desc"] = _card_desc(card_id, upgraded)
+	o["energy_cost"] = ec
+	o["kibble_cost"] = kc
+	o["energy_tooltip"] = localization.text("exp.badge.energy", "Energy cost: {n}", {"n": ec}) if localization != null else "Energy cost: %d" % ec
+	o["kibble_tooltip"] = localization.text("exp.badge.kibble", "Kibble cost: {n}", {"n": kc}) if localization != null else "Kibble cost: %d" % kc
+	o["desc"] = CardText.effect_text(_card_def(card_id), upgraded, localization)
+	var flavor := CardText.flavor_text(_card_def(card_id), localization)
+	o["tooltip"] = "%s\n%s%s\n%s" % [o["card_name"], o["desc"], ("\n" + flavor) if not flavor.is_empty() else "", _cost_text(ec, kc)]
 	o["cost_text"] = ""
-	if not o.has("display_scale"):
-		o["display_scale"] = _card_scale()
+	o["display_scale"] = _card_scale()
+	return o
+
+
+func make_card_view(card_id: String, upgraded: bool = false, opts: Dictionary = {}) -> Button:
+	var d := _card_def(card_id)
+	var o := card_opts(card_id, upgraded)
+	for k in opts:
+		o[k] = opts[k]
 	var cv := CardView.new()
 	cv.setup(card_id, d, o)
 	return cv
@@ -279,7 +296,24 @@ func _clear(node: Node) -> void:
 		c.queue_free()
 
 
+## Trims the deck strip's right edge so it always ends between two cards:
+## a long deck scrolls, but no card is ever sliced in half at the panel edge.
+func _snap_card_strip() -> void:
+	if _cards_margin == null or _cards_scroll == null:
+		return
+	var avail := _cards_margin.size.x - float(_cards_margin.get_theme_constant("margin_right"))
+	if avail < 200.0:
+		return
+	var pitch := CardView.BASE_SIZE.x * _card_scale() + 8.0
+	var n := floorf((avail + 8.0) / pitch)
+	var used := n * pitch - 8.0
+	var extra := int(round(avail - used))
+	if extra != _cards_margin.get_theme_constant("margin_right"):
+		_cards_margin.add_theme_constant_override("margin_right", maxi(0, extra))
+
+
 func _refresh() -> void:
+	_snap_card_strip()
 	var meta: Dictionary = save_manager.data.get("expedition_meta", SimExpedition.default_meta()) if save_manager != null else SimExpedition.default_meta()
 	_meta_lbl.text = "%s: Tier %d | XP: %d | %s: %d" % [
 		_t("exp.meta_tier", "Meta Unlock"),
@@ -299,22 +333,14 @@ func _refresh() -> void:
 	_refresh_relic_bar()
 
 	_clear(_map_box)
-	var avail := expedition.get_available_nodes()
-	for r in range(expedition.map_rows.size()):
-		var row_hb := HBoxContainer.new()
-		var rlbl := Label.new()
-		rlbl.text = "R%02d" % (r + 1)
-		rlbl.custom_minimum_size = Vector2(36, 0)
-		row_hb.add_child(rlbl)
-		for nid in expedition.map_rows[r]:
-			var node: Dictionary = expedition.map_nodes[nid]
-			var btn := Button.new()
-			var tag := str(node["type"]).to_upper()
-			btn.text = "%s%s" % [tag, " [OK]" if bool(node["cleared"]) else ""]
-			btn.disabled = not (nid in avail)
-			btn.pressed.connect(func(): _on_enter_node(str(nid)))
-			row_hb.add_child(btn)
-		_map_box.add_child(row_hb)
+	route_map = RouteMap.new()
+	route_map.name = "RouteMap"
+	route_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_map_box.add_child(route_map)
+	route_map.set_scroll(_map_scroll)
+	var map_w := _map_scroll.size.x - 16.0 if _map_scroll.size.x > 100.0 else 720.0
+	route_map.rebuild(expedition, localization, map_w)
+	route_map.node_chosen.connect(func(nid: String): _on_enter_node(nid))
 
 	_clear(_action_box)
 	if expedition.pending_phase == "rewards":
@@ -510,6 +536,7 @@ func _on_enter_node(node_id: String) -> void:
 	if bool(res.get("ok", false)) and str(res.get("phase", "")) == "fight":
 		fight_requested.emit(expedition, res.get("node", {}))
 		_refresh()
+		open_fight(res.get("node", {}))
 	else:
 		_refresh()
 
@@ -522,3 +549,27 @@ func _make_panel_style() -> StyleBoxFlat:
 	sb.set_corner_radius_all(10)
 	sb.set_content_margin_all(12)
 	return sb
+
+
+## Opens the playable fight view for the current fight node.
+func open_fight(node: Dictionary) -> void:
+	close_fight()
+	fight_view = FightView.new()
+	fight_view.name = "ExpeditionFight"
+	add_child(fight_view)
+	fight_view.setup(self, expedition, localization, node)
+	fight_view.fight_finished.connect(_on_fight_finished)
+
+
+func close_fight() -> void:
+	if fight_view != null and is_instance_valid(fight_view):
+		remove_child(fight_view)
+		fight_view.queue_free()
+	fight_view = null
+
+
+func _on_fight_finished(result: Dictionary) -> void:
+	if bool(result.get("continued", false)):
+		close_fight()
+	_persist()
+	_refresh()

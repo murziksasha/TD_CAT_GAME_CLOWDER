@@ -11,7 +11,8 @@
     "test:sunny": "python tools/sunny_scripted_match.py",
     "test:expansion": "node tools/run_expansion_tests.js",
     "test:godot": "node tools/run_all_tests.js --godot-only",
-    "test:all": "node tools/run_all_tests.js"
+    "test:all": "node tools/run_all_tests.js",
+    "playtest": "node tools/run_playtest.js"
   },
   "author": "",
   "license": "MIT"
