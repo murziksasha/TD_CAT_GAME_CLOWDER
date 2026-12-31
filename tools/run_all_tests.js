@@ -41,6 +41,11 @@ steps.push(
   { name: "Round 5: Boss Rush Mode, Sim-Tick Splits & Reward Caps (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_boss_rush.gd"] },
   { name: "Round 5: Daily Quests Seeding, Reroll, Progress & Migration (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_daily_quests.gd"] },
   { name: "Round 5: Custom Map Sharing, Share Codes & Validation (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_custom_map_sharing.gd"] },
+  { name: "Round 6: Expeditions Deckbuilder, Relics, Save/Resume & Balance (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_expedition.gd"] },
+  { name: "Round 6: Cat Yard Hub Offline Cap, Anti-Clock-Cheat & Stat-Neutral (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_cat_yard.gd"] },
+  { name: "Round 6: Commander Mode Action-TD Replay Hash & DPS Gate (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_commander.gd"] },
+  { name: "Round 6: Daily Seeded Run, 1/Day Rule, Streak & Wordle Share (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_daily_seeded_run.gd"] },
+  { name: "Round 6: Steam Deck 16:10 Layout, Photo Mode, Undo, Queue & Auto-Upgrade (GDScript)", cmd: godotBin, args: ["--headless", "--path", ".", "--script", "tools/test_qol_deck.gd"] },
   { name: "Godot Headless Parse & Boot Check", cmd: godotBin, args: ["--headless", "--path", ".", "--quit"] }
 );
 

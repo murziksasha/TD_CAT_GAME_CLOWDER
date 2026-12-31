@@ -63,3 +63,5 @@ These specifications govern all simulation logic, data authorship in `content/`,
 - **Boss Rush:** `content/rounds/boss_rush.json`, `sim/boss_rush.gd` (6-boss gauntlet, sim-tick splits, capped rewards)
 - **Daily Quests:** `content/daily_quests.json`, `sim/daily_quests.gd`, `presentation/daily_quests_modal.gd` (3 UTC-seeded quests/day, 1 reroll, 3/3 +1 Golden Bone)
 - **Custom Map Sharing:** `sim/custom_map_io.gd`, `presentation/custom_maps_modal.gd` (`.clowdermap` + `CLOWDERMAP1:` share codes, strict validation)
+
+- **Round 6 (2027 Trends):** Expeditions deckbuilder (`sim/expedition.gd`, `content/expedition/`), Cat Yard cozy hub (`sim/cat_yard.gd`, `content/cat_yard.json`), Commander Mode (`sim/commander.gd`), Daily Seeded Run (`sim/daily_seeded_run.gd`), and Steam Deck & QoL (`sim/match_qol.gd`, `presentation/deck_layout.gd`, `presentation/photo_mode.gd`).

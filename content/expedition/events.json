@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "events": [
+    {
+      "id": "stray_peddler",
+      "title_key": "exp.event.stray_peddler.title",
+      "desc_key": "exp.event.stray_peddler.desc",
+      "choices": [
+        {
+          "id": "trade_lives",
+          "label_key": "exp.event.stray_peddler.c1",
+          "lives_delta": -3,
+          "grant_relic": true
+        },
+        {
+          "id": "buy_kibble",
+          "label_key": "exp.event.stray_peddler.c2",
+          "kibble_delta": 80
+        },
+        {
+          "id": "pass",
+          "label_key": "exp.event.pass",
+          "lives_delta": 2
+        }
+      ]
+    },
+    {
+      "id": "old_forge",
+      "title_key": "exp.event.old_forge.title",
+      "desc_key": "exp.event.old_forge.desc",
+      "choices": [
+        {
+          "id": "upgrade_first",
+          "label_key": "exp.event.old_forge.c1",
+          "upgrade_random_card": true,
+          "kibble_delta": -40
+        },
+        {
+          "id": "salvage",
+          "label_key": "exp.event.old_forge.c2",
+          "kibble_delta": 65
+        }
+      ]
+    },
+    {
+      "id": "rooftop_shrine",
+      "title_key": "exp.event.rooftop_shrine.title",
+      "desc_key": "exp.event.rooftop_shrine.desc",
+      "choices": [
+        {
+          "id": "prune",
+          "label_key": "exp.event.rooftop_shrine.c1",
+          "remove_weakest_card": true
+        },
+        {
+          "id": "rest",
+          "label_key": "exp.event.rooftop_shrine.c2",
+          "lives_delta": 5
+        }
+      ]
+    },
+    {
+      "id": "midnight_ferry",
+      "title_key": "exp.event.midnight_ferry.title",
+      "desc_key": "exp.event.midnight_ferry.desc",
+      "choices": [
+        {
+          "id": "draft_rare",
+          "label_key": "exp.event.midnight_ferry.c1",
+          "grant_rare_card": true,
+          "lives_delta": -2
+        },
+        {
+          "id": "take_coins",
+          "label_key": "exp.event.midnight_ferry.c2",
+          "fishcoin_delta": 25
+        }
+      ]
+    },
+    {
+      "id": "warm_bakery",
+      "title_key": "exp.event.warm_bakery.title",
+      "desc_key": "exp.event.warm_bakery.desc",
+      "choices": [
+        {
+          "id": "feast",
+          "label_key": "exp.event.warm_bakery.c1",
+          "lives_delta": 6
+        },
+        {
+          "id": "pack_snacks",
+          "label_key": "exp.event.warm_bakery.c2",
+          "kibble_delta": 55,
+          "lives_delta": 2
+        }
+      ]
+    },
+    {
+      "id": "tinkerers_cart",
+      "title_key": "exp.event.tinkerers_cart.title",
+      "desc_key": "exp.event.tinkerers_cart.desc",
+      "choices": [
+        {
+          "id": "upgrade_free",
+          "label_key": "exp.event.tinkerers_cart.c1",
+          "upgrade_random_card": true
+        },
+        {
+          "id": "gain_relic",
+          "label_key": "exp.event.tinkerers_cart.c2",
+          "kibble_delta": -70,
+          "grant_relic": true
+        }
+      ]
+    }
+  ]
+}

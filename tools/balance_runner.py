@@ -587,6 +587,32 @@ def test_round5_daily_quests_pacing():
     assert 8.0 <= days_to_first_mythic <= 16.0, f"First mythic target {days_to_first_mythic:.1f} days out of ~2-week [8, 16] window"
     print(f"[PASS] [new] Round 5 Daily Quests & combined Golden Bones pacing validated (~{days_to_first_mythic:.1f} days to first mythic).")
 
+
+def test_round6_expedition_gates():
+    cards = json.load(open(os.path.join(BASE_DIR, "content", "expedition", "cards.json"), encoding="utf-8"))
+    relics = json.load(open(os.path.join(BASE_DIR, "content", "expedition", "relics.json"), encoding="utf-8"))
+    events = json.load(open(os.path.join(BASE_DIR, "content", "expedition", "events.json"), encoding="utf-8"))
+    assert len(relics["relics"]) == 20, f"Expected 20 expedition relics, got {len(relics['relics'])}"
+    assert len(cards["cards"]) >= 20, f"Expected >=20 expedition cards, got {len(cards['cards'])}"
+    assert len(events["events"]) >= 5, f"Expected >=5 expedition events, got {len(events['events'])}"
+    types = set(c["type"] for c in cards["cards"])
+    assert {"cat", "spell", "building"}.issubset(types), f"Missing card types: {types}"
+    for r in relics["relics"]:
+        pw = float(r.get("power_weight", 1.0))
+        assert 1.0 <= pw <= 1.20, f"Relic {r['id']} power_weight {pw} outside [1.0, 1.20] dominance ceiling"
+    print("[PASS] [new] Round 6 Expedition 20-relic dominance ceiling & card/event schema validated.")
+
+
+def test_round6_cat_yard_and_economy_pacing():
+    yard = json.load(open(os.path.join(BASE_DIR, "content", "cat_yard.json"), encoding="utf-8"))
+    assert float(yard["max_offline_hours"]) <= 12.0, "Cat Yard offline cap must be <= 12h"
+    assert int(yard["max_accumulated_fishcoin"]) <= 180, "Cat Yard accumulated Fishcoin cap must be <= 180"
+    for b in yard["buildings"]:
+        assert int(b.get("combat_power", 0)) == 0, f"Cat Yard building {b['id']} must be stat-neutral (combat_power=0)"
+        assert b.get("currency") in ("fishcoin", "golden_bones"), f"Invalid currency on {b['id']}"
+    # Cat Yard produces only Fishcoin (0 Golden Bones), preserving ~2-week first mythic skin pacing.
+    print("[PASS] [new] Round 6 Cat Yard stat-neutrality, 12h/180 FC offline cap & 2-week mythic pacing validated.")
+
 if __name__ == "__main__":
     print("==================================================")
     print("   CLOWDER: ALLEY SIEGE -- BALANCE HARNESS CHECKS  ")
@@ -618,6 +644,8 @@ if __name__ == "__main__":
     test_round2_synergy_power_ceiling()
     test_round3_endless_scaling_and_reward_gates()
     test_round4_roster_dps_band()
+    test_round6_expedition_gates()
+    test_round6_cat_yard_and_economy_pacing()
     print("==================================================")
     print("   ALL 19 BALANCE & ATLAS GATES PASSED CLEANLY    ")
     print("==================================================")

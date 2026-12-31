@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "grid_width": 6,
+  "grid_height": 4,
+  "max_offline_hours": 12,
+  "max_accumulated_fishcoin": 180,
+  "buildings": [
+    {
+      "id": "cafe",
+      "name_key": "yard.bld.cafe.name",
+      "desc_key": "yard.bld.cafe.desc",
+      "currency": "fishcoin",
+      "cost": 120,
+      "upgrade_costs": [
+        180,
+        280
+      ],
+      "max_level": 3,
+      "fishcoin_per_hour": [
+        4,
+        6,
+        8
+      ],
+      "color": "#d98c4a",
+      "combat_power": 0
+    },
+    {
+      "id": "cushions",
+      "name_key": "yard.bld.cushions.name",
+      "desc_key": "yard.bld.cushions.desc",
+      "currency": "fishcoin",
+      "cost": 60,
+      "upgrade_costs": [
+        100,
+        160
+      ],
+      "max_level": 3,
+      "fishcoin_per_hour": [
+        2,
+        3,
+        4
+      ],
+      "color": "#c85a6e",
+      "combat_power": 0
+    },
+    {
+      "id": "workshop",
+      "name_key": "yard.bld.workshop.name",
+      "desc_key": "yard.bld.workshop.desc",
+      "currency": "fishcoin",
+      "cost": 160,
+      "upgrade_costs": [
+        220,
+        320
+      ],
+      "max_level": 3,
+      "fishcoin_per_hour": [
+        5,
+        7,
+        10
+      ],
+      "color": "#7b8fa1",
+      "combat_power": 0
+    },
+    {
+      "id": "fish_pond",
+      "name_key": "yard.bld.fish_pond.name",
+      "desc_key": "yard.bld.fish_pond.desc",
+      "currency": "fishcoin",
+      "cost": 220,
+      "upgrade_costs": [
+        300,
+        420
+      ],
+      "max_level": 3,
+      "fishcoin_per_hour": [
+        6,
+        9,
+        12
+      ],
+      "color": "#3d94b8",
+      "combat_power": 0
+    },
+    {
+      "id": "yarn_fountain",
+      "name_key": "yard.bld.yarn_fountain.name",
+      "desc_key": "yard.bld.yarn_fountain.desc",
+      "currency": "fishcoin",
+      "cost": 90,
+      "upgrade_costs": [
+        140,
+        210
+      ],
+      "max_level": 3,
+      "fishcoin_per_hour": [
+        2,
+        3,
+        5
+      ],
+      "color": "#b57edc",
+      "combat_power": 0
+    },
+    {
+      "id": "lantern_tree",
+      "name_key": "yard.bld.lantern_tree.name",
+      "desc_key": "yard.bld.lantern_tree.desc",
+      "currency": "golden_bones",
+      "cost": 6,
+      "upgrade_costs": [
+        150,
+        250
+      ],
+      "max_level": 3,
+      "fishcoin_per_hour": [
+        4,
+        6,
+        8
+      ],
+      "color": "#e8b931",
+      "combat_power": 0
+    },
+    {
+      "id": "royal_gazebo",
+      "name_key": "yard.bld.royal_gazebo.name",
+      "desc_key": "yard.bld.royal_gazebo.desc",
+      "currency": "golden_bones",
+      "cost": 10,
+      "upgrade_costs": [
+        200,
+        340
+      ],
+      "max_level": 3,
+      "fishcoin_per_hour": [
+        5,
+        7,
+        10
+      ],
+      "color": "#f2cf66",
+      "combat_power": 0
+    }
+  ]
+}

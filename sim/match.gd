@@ -14,6 +14,8 @@ const SimProjectile = preload("res://sim/projectile.gd")
 const SimSpatialGrid = preload("res://sim/spatial_grid.gd")
 const SimEndless = preload("res://sim/endless.gd")
 const SimBossRush = preload("res://sim/boss_rush.gd")
+const SimCommander = preload("res://sim/commander.gd")
+const SimMatchQoL = preload("res://sim/match_qol.gd")
 
 var tick_counter: int = 0
 var mode: int = SimConstants.GameMode.SUNNY
@@ -42,6 +44,8 @@ var economy: SimEconomy
 var replay: SimReplay
 var coop: SimCoop = SimCoop.new()
 var boss_rush: SimBossRush = SimBossRush.new()
+var commander: SimCommander = SimCommander.new()
+var qol: SimMatchQoL = SimMatchQoL.new()
 var random: RandomNumberGenerator
 
 var towers: Array[SimTower] = []
@@ -542,6 +546,8 @@ func place_tower(cat_id: String, pos: Vector2, owner_id: int = 1) -> SimTower:
 	
 	max_cats_placed = maxi(max_cats_placed, towers.size())
 	total_kibble_spent += price
+	if not round_in_progress:
+		qol.record_placement(tower.instance_id, price, owner_id)
 	replay.log_action(tick_counter, "place_tower", {"cat_id": cat_id, "pos": [pos.x, pos.y], "owner_id": owner_id})
 	return tower
 
@@ -586,7 +592,7 @@ func can_upgrade_tower(tower: SimTower, path_key: String) -> Dictionary:
 		return {"allowed": false, "reason": "NO_KIBBLE", "price": price}
 	return {"allowed": true, "reason": "OK", "price": price}
 
-func upgrade_tower(tower: SimTower, path_key: String, actor_id: int = 0) -> bool:
+func upgrade_tower(tower: SimTower, path_key: String, actor_id: int = 0, log_replay: bool = true) -> bool:
 	var check = can_upgrade_tower(tower, path_key)
 	if not check.get("allowed", false):
 		return false
@@ -607,7 +613,10 @@ func upgrade_tower(tower: SimTower, path_key: String, actor_id: int = 0) -> bool
 	_update_aura_buffs()
 	_note_presentation("upgrade", {"id": tower.instance_id, "path": path_key, "tier": tower.tiers.get(path_key, 0)})
 	total_kibble_spent += int(check.get("price", 0))
-	replay.log_action(tick_counter, "upgrade_tower", {"tower_id": tower.instance_id, "path": path_key, "actor_id": eff_actor})
+	if log_replay:
+		if not round_in_progress:
+			qol.record_upgrade(tower.instance_id, path_key, price, eff_actor)
+		replay.log_action(tick_counter, "upgrade_tower", {"tower_id": tower.instance_id, "path": path_key, "actor_id": eff_actor})
 	return true
 
 func set_tower_target(tower: SimTower, priority: int) -> void:
@@ -961,6 +970,7 @@ func start_next_round() -> bool:
 			"delay": maxf(1.5, cur_delay * 0.45),
 			"config": {"coat": "rust", "special_role": "golden_courier", "path_index": courier_path}
 		})
+	qol.clear_build_undo()
 	replay.log_action(tick_counter, "start_round", {"round": current_round})
 	return true
 
@@ -1098,8 +1108,12 @@ func _tick_internal() -> void:
 	# Tick hero
 	if hero != null:
 		hero.tick(dt)
-		_tick_hero_combat(dt)
+		if not commander.tick(self, dt):
+			_tick_hero_combat(dt)
 		
+	# Tick deterministic QoL (upgrade queue & auto-upgrade priority)
+	qol.tick(self)
+
 	# Tick towers
 	for tower in towers:
 		_tick_tower_combat(tower, dt)
@@ -2330,3 +2344,40 @@ func apply_shield_reduction(target: SimUnit, raw_damage: int) -> int:
 		if other.path_index == target.path_index and other.s > target.s and (other.s - target.s) <= 55.0:
 			return maxi(1, int(round(float(raw_damage) * 0.60)))
 	return raw_damage
+
+
+func set_commander_mode(enabled: bool) -> void:
+	commander.set_enabled(enabled)
+	replay.log_action(tick_counter, "commander_toggle", {"enabled": enabled})
+
+
+func commander_input(move_x: int, move_y: int, attack: bool = false, dash: bool = false, ability_slot: int = 0) -> Dictionary:
+	replay.log_action(tick_counter, "commander_input", {
+		"mx": move_x,
+		"my": move_y,
+		"atk": attack,
+		"dash": dash,
+		"ab": ability_slot
+	})
+	return commander.apply_input(self, move_x, move_y, attack, dash, ability_slot)
+
+
+func undo_last_build() -> Dictionary:
+	var res := qol.undo_last_build(self)
+	if bool(res.get("ok", false)):
+		replay.log_action(tick_counter, "undo_last_build", {})
+	return res
+
+
+func queue_upgrade(tower_id: int, path_key: String) -> Dictionary:
+	var res := qol.queue_upgrade(tower_id, path_key)
+	if bool(res.get("ok", false)):
+		replay.log_action(tick_counter, "queue_upgrade", {"tower_id": tower_id, "path": path_key})
+	return res
+
+
+func set_auto_upgrade_priority(tower_id: int, priority: String) -> Dictionary:
+	var res := qol.set_auto_upgrade_priority(tower_id, priority)
+	if bool(res.get("ok", false)):
+		replay.log_action(tick_counter, "set_auto_upgrade", {"tower_id": tower_id, "priority": priority})
+	return res

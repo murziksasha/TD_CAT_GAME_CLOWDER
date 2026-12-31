@@ -53,7 +53,9 @@ static func compute_state_hash(sim) -> String:
 			"id": sim.hero.id,
 			"lvl": sim.hero.level,
 			"xp": int(round(sim.hero.xp)),
-			"dmg": int(round(sim.hero.total_damage))
+			"dmg": int(round(sim.hero.total_damage)),
+			"x": int(round(sim.hero.position.x)),
+			"y": int(round(sim.hero.position.y))
 		}
 
 	var snapshot := {
@@ -226,6 +228,16 @@ static func apply_action(sim, action: Dictionary) -> void:
 				sim.assign_brew_target(bub, tgt)
 		"transfer_kibble":
 			sim.transfer_kibble(int(p.get("from", 1)), int(p.get("to", 2)), int(p.get("amount", 0)))
+		"commander_toggle":
+			sim.set_commander_mode(bool(p.get("enabled", false)))
+		"commander_input":
+			sim.commander_input(int(p.get("mx", 0)), int(p.get("my", 0)), bool(p.get("atk", false)), bool(p.get("dash", false)), int(p.get("ab", 0)))
+		"undo_last_build":
+			sim.undo_last_build()
+		"queue_upgrade":
+			sim.queue_upgrade(int(p.get("tower_id", -1)), str(p.get("path", "path_a")))
+		"set_auto_upgrade":
+			sim.set_auto_upgrade_priority(int(p.get("tower_id", -1)), str(p.get("priority", "")))
 		"speed":
 			pass # Viewer-only playback metadata
 

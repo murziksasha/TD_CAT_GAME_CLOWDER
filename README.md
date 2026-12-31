@@ -71,3 +71,12 @@ godot --headless --path . --export-release "Linux" export/linux/ClowderAlleySieg
 - **Lifetime Stats:** Persistent stats screen accessible from the Title Menu tracking matches, wins by difficulty, mice popped by type, damage by cat, favorite cat, best endless round, total Kibble earned, and play streaks — rendered with custom `Control` bar charts.
 - **Languages (EN / UK / RU):** Full Russian translation (`content/locales/ru.json`) with 100% key and placeholder parity across English, Ukrainian, and Russian (including all story dialogues).
 - **Android (arm64) & Touch Input:** Landscape arm64 Android export preset, touch gesture support (tap to place, long-press for details, pinch-to-zoom, clamped pan, enlarged touch hit targets), and an automated CI debug APK export job (`clowder-android-arm64-debug` artifact with an ephemeral CI debug keystore).
+
+
+## Round 6: 2027 Trends Update
+
+- **Expeditions (Roguelite Deckbuilder):** 3-act / 15-row branching map (fight, elite, shop, campfire, event, boss), 23 cards (cat, spell, and aura/economy building cards), 20 balanced relics, deterministic run seeding, mid-run save/resume, and capped meta-progression unlocks (`sim/expedition.gd`, `content/expedition/*.json`).
+- **Cat Yard (Cozy Hub):** Decoratable 6×4 home yard with 7 buildings (cafe, cushions, workshop, fish pond, yarn fountain, lantern tree, royal gazebo), wandering unlocked cats, capped offline Fishcoin production (12h / 180 FC cap) with backward-clock anti-cheat, strictly stat-neutral (`sim/cat_yard.gd`, `content/cat_yard.json`).
+- **Commander Mode (Action TD):** Optional per-match direct hero control (WASD, gamepad left stick, Android touch stick) with basic attack, dash, 2 abilities, 3-second idle AI takeover, DPS balance gate, and full deterministic replay hash support (`sim/commander.gd`, `presentation/commander_hud.gd`).
+- **Daily Seeded Run:** Shared UTC-day seed (map, modifiers, fixed 5-cat pool), one scored attempt per day + unlimited practice, Wordle-style emoji grid share text copied to clipboard, streak tracking, and local history calendar (`sim/daily_seeded_run.gd`).
+- **Steam Deck & QoL:** Auto-detected or selectable 1280×800 / 16:10 Steam Deck layout profile with big readable fonts and Steam Input prompts, pause on focus loss, 30/60 FPS cap & battery saver, deterministic build-phase Undo (100% refund), Upgrade Queue, per-cat Auto-Upgrade priority, and Photo Mode with filters & PNG screenshots (`sim/match_qol.gd`, `presentation/deck_layout.gd`, `presentation/photo_mode.gd`).

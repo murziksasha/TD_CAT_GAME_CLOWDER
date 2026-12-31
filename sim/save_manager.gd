@@ -111,6 +111,36 @@ func get_default_profile() -> Dictionary:
 			"skipped": false,
 			"step": 0
 		},
+		"expedition_meta": {
+			"xp": 0,
+			"unlock_tier": 0,
+			"runs_started": 0,
+			"runs_won": 0,
+			"best_row": 0,
+			"unlocked_cards": [],
+			"unlocked_relics": []
+		},
+		"expedition_active_run": {},
+		"cat_yard": {
+			"schema_version": 1,
+			"placements": [],
+			"last_collected_unix": 0,
+			"total_collected": 0,
+			"clock_tampered_count": 0
+		},
+		"daily_seeded_run": {
+			"schema_version": 1,
+			"history": {},
+			"current_streak": 0,
+			"best_streak": 0,
+			"last_scored_date": ""
+		},
+		"power_settings": {
+			"layout_profile": "auto",
+			"pause_on_focus_loss": true,
+			"fps_cap": 60,
+			"battery_saver": false
+		},
 		"story_progress": {
 			"seen_scenes": [],
 			"completed_chapters": [],
